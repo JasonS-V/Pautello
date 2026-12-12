@@ -598,6 +598,39 @@ export function resizeBilinear(
   return out;
 }
 
+/**
+ * Normaliza la densidad de trazo de un tensor de pentagrama normalizado (`0` blanco, `1` tinta)
+ * cuando las líneas escaneadas o impresas son significativamente más gruesas que el dominio
+ * de entrenamiento Verovio (1 px por línea, ~5 filas densas en la banda de 5 líneas).
+ * Los pentagramas limpios (`thickRows <= 8`) se devuelven intactos sin alterar ningún píxel.
+ */
+export function normalizeStrokeDensity(
+  ink: Float32Array,
+  width: number,
+  height: number,
+  targetSpacing: number = TARGET_SPACING
+): Float32Array {
+  if (width < 8 || height < 48 || ink.length !== width * height) return ink;
+  const staffTop = Math.round((height - 4 * targetSpacing) / 2);
+  const yStart = Math.max(0, staffTop - 4);
+  const yEnd = Math.min(height - 1, Math.round(staffTop + 4 * targetSpacing) + 4);
+  let thickRows = 0;
+  for (let y = yStart; y <= yEnd; y++) {
+    let rowSum = 0;
+    const rowOff = y * width;
+    for (let x = 0; x < width; x++) rowSum += ink[rowOff + x];
+    if (rowSum / width > 0.25) thickRows++;
+  }
+  if (thickRows <= 8) return ink;
+  const gamma = Math.min(1.75, 1.0 + (thickRows - 5) * 0.05);
+  const out = new Float32Array(ink.length);
+  for (let i = 0; i < ink.length; i++) {
+    const v = ink[i];
+    out[i] = v <= 0 ? 0 : v >= 1 ? 1 : fr(Math.pow(v, gamma));
+  }
+  return out;
+}
+
 export function normalizeStaff(
   crop: Float32Array,
   cropWidth: number,
@@ -888,12 +921,13 @@ export function preprocessPage(
       const contextPrefix = index ? prefixWidth : 0;
       const end = Math.min(start + maxWidth - contextPrefix, norm.width),
         w = end - start + contextPrefix;
-      const data = new Float32Array(norm.height * w);
+      const rawWindowData = new Float32Array(norm.height * w);
       for (let y = 0; y < norm.height; y++) {
         for (let x = 0; x < w; x++)
-          data[y * w + x] =
+          rawWindowData[y * w + x] =
             1 - norm.data[y * norm.width + (x < contextPrefix ? x : start + x - contextPrefix)];
       }
+      const data = normalizeStrokeDensity(rawWindowData, w, norm.height, targetSpacing);
       const normalizedToProcessed: Transform = [
         scale,
         0,

@@ -262,6 +262,10 @@ export function decodeLine(
   }));
 }
 
+function isTandemAttributeToken(token: string): boolean {
+  return token.startsWith('*clef') || token.startsWith('*k[') || token.startsWith('*M');
+}
+
 function splitRecords(tokenEvents: OmrTokenEvent[]): OmrTokenEvent[][] {
   const recs: OmrTokenEvent[][] = [];
   let cur: OmrTokenEvent[] = [];
@@ -269,6 +273,19 @@ function splitRecords(tokenEvents: OmrTokenEvent[]): OmrTokenEvent[][] {
     if (ev.token === SEP) {
       if (cur.length > 0) recs.push(cur);
       cur = [];
+    } else if (ev.token in BARLINE_TYPES) {
+      // Barlines always form their own record even if CTC omitted `<b>` around them.
+      if (cur.length > 0) {
+        recs.push(cur);
+        cur = [];
+      }
+      recs.push([ev]);
+    } else if (isTandemAttributeToken(ev.token)) {
+      if (cur.length > 0) {
+        recs.push(cur);
+        cur = [];
+      }
+      recs.push([ev]);
     } else {
       cur.push(ev);
     }
