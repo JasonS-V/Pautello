@@ -124,6 +124,88 @@ async function boxedLetterImage(imageUrl: string, [x, y, w, h]: Box): Promise<st
   return canvas.toDataURL('image/png');
 }
 
+/**
+ * Agrupa fragmentos adyacentes de la capa de texto PDF que comparten la misma línea base
+ * horizontal en líneas coherentes (`PageTextLine`) con palabras y cajas individuales,
+ * evitando que marcas como `"♩"`, `"="`, `"90"` o `"arr."`, `"Jeff Nevin"` queden rotas.
+ */
+export function groupPdfTextRegionsIntoLines(
+  pageNumber: number,
+  pdfText: OmrTextRegion[]
+): PageTextLine[] {
+  const valid = pdfText
+    .map((region) => ({ text: region.text.trim(), bbox: region.bbox }))
+    .filter((region) => region.text.length > 0);
+  if (!valid.length) return [];
+
+  const sorted = [...valid].sort((a, b) => a.bbox[1] - b.bbox[1] || a.bbox[0] - b.bbox[0]);
+  const rows: Array<Array<{ text: string; bbox: Box }>> = [];
+
+  for (const item of sorted) {
+    const midY = item.bbox[1] + item.bbox[3] / 2;
+    const row = rows.find((group) => {
+      const ref = group[0];
+      const refMidY = ref.bbox[1] + ref.bbox[3] / 2;
+      const maxH = Math.max(ref.bbox[3], item.bbox[3], 8);
+      return Math.abs(midY - refMidY) <= Math.max(5, maxH * 0.55);
+    });
+    if (row) row.push(item);
+    else rows.push([item]);
+  }
+
+  const lines: PageTextLine[] = [];
+  for (const row of rows) {
+    row.sort((a, b) => a.bbox[0] - b.bbox[0]);
+    const clusters: Array<Array<{ text: string; bbox: Box }>> = [];
+    for (const item of row) {
+      const current = clusters[clusters.length - 1];
+      const prev = current?.[current.length - 1];
+      const gapLimit = prev ? Math.max(22, Math.max(prev.bbox[3], item.bbox[3]) * 2.4) : 0;
+      if (prev && item.bbox[0] - (prev.bbox[0] + prev.bbox[2]) <= gapLimit) {
+        current.push(item);
+      } else {
+        clusters.push([item]);
+      }
+    }
+
+    for (const cluster of clusters) {
+      const x0 = Math.min(...cluster.map((c) => c.bbox[0]));
+      const y0 = Math.min(...cluster.map((c) => c.bbox[1]));
+      const x1 = Math.max(...cluster.map((c) => c.bbox[0] + c.bbox[2]));
+      const y1 = Math.max(...cluster.map((c) => c.bbox[1] + c.bbox[3]));
+      const words: PageTextWord[] = cluster.flatMap((c) => {
+        const parts = c.text.split(/\s+/).filter(Boolean);
+        if (parts.length <= 1) {
+          return [{ text: c.text, confidence: 100, bbox: c.bbox }];
+        }
+        const totalChars = parts.reduce((sum, part) => sum + part.length, 0) || 1;
+        let offsetX = c.bbox[0];
+        return parts.map((part) => {
+          const w = (c.bbox[2] * part.length) / totalChars;
+          const word: PageTextWord = {
+            text: part,
+            confidence: 100,
+            bbox: [offsetX, c.bbox[1], w, c.bbox[3]],
+          };
+          offsetX += w;
+          return word;
+        });
+      });
+      lines.push({
+        id: `pdf-${pageNumber}-${lines.length}`,
+        page: pageNumber,
+        text: cluster.map((c) => c.text).join(' '),
+        bbox: [x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)],
+        confidence: 100,
+        source: 'pdf',
+        words,
+      });
+    }
+  }
+
+  return lines;
+}
+
 export async function recognizePageText(
   pages: Array<{
     pageNumber: number;
@@ -143,17 +225,8 @@ export async function recognizePageText(
   const lines: PageTextLine[] = [];
   const errors: Array<{ page: number; bbox: Box; message: string }> = [];
   const jobs = pages.flatMap((page) => {
-    for (const [index, region] of (page.pdfText ?? []).entries()) {
-      if (!region.text.trim()) continue;
-      lines.push({
-        id: `pdf-${page.pageNumber}-${index}`,
-        page: page.pageNumber,
-        text: region.text.trim(),
-        bbox: region.bbox,
-        confidence: 100,
-        source: 'pdf',
-        words: [{ text: region.text.trim(), confidence: 100, bbox: region.bbox }],
-      });
+    if (page.pdfText?.length) {
+      lines.push(...groupPdfTextRegionsIntoLines(page.pageNumber, page.pdfText));
     }
     return planTextRegions(page.width, page.height, page.staffBoxes)
       .filter(
@@ -316,7 +389,11 @@ export function classifyPageText(
       )
     )
       accept('part', line);
-    else if (/\b(?:ranchera|valseada|vals|waltz|lenta|allegro|andante)\b/i.test(line.text))
+    else if (
+      /\b(?:ranchera|valseada|vals|waltz|bolero|huapango|son\s+jalisciense|cumbia|balada|ballad|marcha|lenta|allegro|allegretto|andante|andantino|moderato|adagio|largo|lento|vivace|presto|maestoso|grave|swing)\b/i.test(
+        line.text
+      )
+    )
       accept('style', line, line.text.replace(/\s+\S{1,2}\s*=\s*\d{2,3}.*/, ''));
     else if (/^(?:level|nivel|grado)\s*\d+/i.test(line.text)) accept('level', line);
     else if (/^for\s+.*(?:college|mariachis|ensemble|school)/i.test(line.text))

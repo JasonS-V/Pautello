@@ -55,7 +55,12 @@ export function planOmrIndications(ir: OmrScoreIR, score: Score): OmrIndicationP
       measure.items.filter((item) => item.type === 'rest').length !== 1
     )
       return pending('Hay varios silencios posibles; el calderón requiere seleccionar el evento.');
-    const exact = indication.anchor.measureNumber === candidate.index + 1;
+    const exact =
+      indication.anchor.measureNumber === candidate.index + 1 ||
+      (indication.kind === 'tempo' &&
+        indication.anchor.system === 0 &&
+        candidate.index === 0 &&
+        indication.anchor.measureNumber === null);
     return {
       id: indication.id,
       status: exact ? 'exact' : 'suggested',

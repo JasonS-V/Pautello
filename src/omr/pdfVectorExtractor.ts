@@ -22,7 +22,7 @@ import type {
   OmrStaffMeta,
 } from './omrDecode';
 import { DIV_WHOLE, assembleIR } from './omrDecode';
-import type { OmrIndication } from './omrIndications';
+import { parseTempoFromText, type OmrIndication } from './omrIndications';
 import type { BeatUnit, PageTextLine } from './omrPageText';
 import { deriveQuarterBpm } from './omrPageText';
 import type { OmrMetadataHints } from './omrToScore';
@@ -1366,6 +1366,31 @@ export async function extractVectorMusicFromPdfPage(
   const textLines = buildTextLinesFromGlyphs(glyphs, musicFonts, pageNumber, pageHeight);
   const vectorTempos = detectVectorMetronomeMarks(glyphs, musicFonts, staves, pageHeight);
 
+  // Also scan merged non-music text lines for explicit BPM / metronome text (e.g., "120 BPM", "♩ = 90", "blanca = 60")
+  for (const tl of textLines) {
+    const parsed = parseTempoFromText(tl.text, false);
+    if (!parsed || !parsed.beatUnit || !parsed.quarterBpm) continue;
+    const pdfY = pageHeight - (tl.bbox[1] + tl.bbox[3] / 2);
+    const alreadyMatched = vectorTempos.some(
+      (vt) => Math.abs(vt.x - tl.bbox[0]) < 45 && Math.abs(vt.y - pdfY) < 20
+    );
+    if (alreadyMatched) continue;
+    const nearest = [...staves].sort(
+      (a, b) => Math.abs(a.topY - pdfY) - Math.abs(b.topY - pdfY)
+    )[0];
+    vectorTempos.push({
+      beatUnit: parsed.beatUnit,
+      dots: parsed.dots,
+      perMinute: parsed.perMinute,
+      quarterBpm: parsed.quarterBpm,
+      text: tl.text,
+      x: tl.bbox[0],
+      y: pdfY,
+      bbox: tl.bbox,
+      system: nearest?.system ?? 0,
+    });
+  }
+
   const decodedLines: OmrDecodedLine[] = [];
   const indications: OmrIndication[] = [];
   let totalNotes = 0;
@@ -2089,6 +2114,11 @@ export async function extractVectorMusicFromPdfPage(
   const hints: Partial<OmrMetadataHints> = {};
   if (firstTempo) {
     hints.tempo = firstTempo.quarterBpm;
+    hints.metronomeMark = {
+      beatUnit: firstTempo.beatUnit,
+      dots: firstTempo.dots,
+      perMinute: firstTempo.perMinute,
+    };
   }
 
   return {
@@ -2169,6 +2199,9 @@ export async function extractVectorMusicFromPdfDocument(
     }
     if (!mergedHints.tempo && pageRes.hints.tempo) {
       mergedHints.tempo = pageRes.hints.tempo;
+    }
+    if (!mergedHints.metronomeMark && pageRes.hints.metronomeMark) {
+      mergedHints.metronomeMark = pageRes.hints.metronomeMark;
     }
   }
 

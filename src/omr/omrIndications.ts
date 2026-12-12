@@ -1,6 +1,7 @@
 import type { Box } from './omrGeometry';
 import { deriveQuarterBpm, type BeatUnit, type PageTextLine } from './omrPageText';
 import type { OmrSourceSpan } from './omrDecode';
+import { decodeMaestroTempoString } from './pdfVectorExtractor';
 
 export interface OmrIndication {
   id: string;
@@ -471,24 +472,134 @@ function findEqualsNearNumber(
   return null;
 }
 
+const TEMPO_STYLE_PATTERN =
+  /\b(Ranchera\s+(?:Valseada|Lenta)|Vals|Waltz|Bolero|Huapango|Son\s+Jalisciense|Cumbia|Balada|Ballad|Marcha|Allegro|Allegretto|Andante|Andantino|Moderato|Adagio|Largo|Lento|Vivace|Presto|Maestoso|Grave|Swing)\b/i;
+
+/**
+ * Extrae una indicación de tempo explícita (figura, puntillo, valor impreso y BPM en negra)
+ * a partir de texto Unicode, glifos SMuFL, glifos Maestro (`q »¡™™`), palabras musicales
+ * (`blanca = 60`, `negra = 90`) o formatos explícitos de BPM (`120 BPM`, `BPM: 96`, `M.M. 108`).
+ */
+export function parseTempoFromText(
+  rawText: string,
+  allowShortAsciiUnit = false
+): OmrIndication['tempo'] | null {
+  const decoded = decodeMaestroTempoString(rawText);
+
+  // 1. Formatos explícitos con "BPM" o "M.M." (implican pulso de negra por definición)
+  const explicitBpm =
+    /\b(\d{2,3})\s*bpm\b/i.exec(decoded) ??
+    /\b(?:bpm|m\.?\s*m\.?|tempo)\s*[:=]?\s*(\d{2,3})\b/i.exec(decoded);
+  if (explicitBpm) {
+    const perMinute = Number(explicitBpm[1]);
+    if (perMinute >= 20 && perMinute <= 360) {
+      return { beatUnit: 'q', dots: 0, perMinute, quarterBpm: perMinute };
+    }
+  }
+
+  // 2. Palabras explícitas de figura musical en español o inglés (ej. "blanca con puntillo = 60")
+  const namedUnit =
+    /\b(redonda|whole|blanca|half|negra|quarter|corchea|eighth|semicorchea|sixteenth)(\s+con\s+puntillo|\s*\.|\s+dotted)?\s*=\s*(\d{2,3})\b/i.exec(
+      decoded
+    ) ?? /\b(dotted)\s+(whole|half|quarter|eighth|sixteenth)\s*=\s*(\d{2,3})\b/i.exec(decoded);
+  if (namedUnit) {
+    const isPrefixDot = namedUnit[1].toLowerCase() === 'dotted';
+    const unitWord = (isPrefixDot ? namedUnit[2] : namedUnit[1]).toLowerCase();
+    const dots = isPrefixDot || Boolean(namedUnit[2]) ? 1 : 0;
+    const perMinute = Number(namedUnit[3]);
+    if (perMinute >= 20 && perMinute <= 360) {
+      const unitMap: Record<string, BeatUnit> = {
+        redonda: 'w',
+        whole: 'w',
+        blanca: 'h',
+        half: 'h',
+        negra: 'q',
+        quarter: 'q',
+        corchea: '8',
+        eighth: '8',
+        semicorchea: '16',
+        sixteenth: '16',
+      };
+      const beatUnit = unitMap[unitWord] ?? null;
+      return {
+        beatUnit,
+        dots,
+        perMinute,
+        quarterBpm: deriveQuarterBpm(beatUnit, dots, perMinute),
+      };
+    }
+  }
+
+  // 3. Glifos Unicode / SMuFL / Maestro seguidos de opcional puntillo y "= BPM"
+  const eqMatch = /=\s*(\d{2,3})(?!\d)/.exec(decoded);
+  if (!eqMatch) return null;
+  const perMinute = Number(eqMatch[1]);
+  if (perMinute < 20 || perMinute > 360) return null;
+
+  const prefix = decoded.slice(0, eqMatch.index).trim();
+  const tail = prefix.slice(-3);
+  let beatUnit: BeatUnit | null = null;
+  let dots = 0;
+
+  if (/[\u{1D15D}\uE1D2\uECA2]/u.test(tail)) beatUnit = 'w';
+  else if (/[\u{1D15E}\uE1D3\uE1D4\uECA3\uECA4]/u.test(tail)) beatUnit = 'h';
+  else if (/[\u2669\u{1D15F}\uE1D5\uE1D6\uECA5\uECA6]/u.test(tail)) beatUnit = 'q';
+  else if (/[\u266A\u{1D160}\uE1D7\uE1D8\uECA7\uECA8]/u.test(tail)) beatUnit = '8';
+  else if (/[\u{1D161}\uE1D9\uE1DA\uECA9\uECAA]/u.test(tail)) beatUnit = '16';
+  else if (allowShortAsciiUnit) {
+    const shortUnit = /(?:^|[\s([,])(w|h|q|e|x)(\.|k)?$/i.exec(prefix);
+    if (shortUnit) {
+      const letter = shortUnit[1].toLowerCase();
+      beatUnit =
+        letter === 'w'
+          ? 'w'
+          : letter === 'h'
+            ? 'h'
+            : letter === 'q'
+              ? 'q'
+              : letter === 'e'
+                ? '8'
+                : '16';
+      if (shortUnit[2]) dots = 1;
+    }
+  }
+
+  if (beatUnit && dots === 0 && /[.k\uECB7\uE1E7]$/.test(tail)) {
+    dots = 1;
+  }
+
+  return {
+    beatUnit,
+    dots,
+    perMinute,
+    quarterBpm: deriveQuarterBpm(beatUnit, dots, perMinute),
+  };
+}
+
 export function detectTempo(
   line: PageTextLine,
   gray: Float32Array,
   width: number,
   height: number
 ): OmrIndication['tempo'] | null {
+  const decodedText = decodeMaestroTempoString(line.text);
   const match =
-    /=\s*(\d{2,3})\b/.exec(line.text) ??
-    (/(?:ranchera|tempo|bpm|allegro|andante)/i.test(line.text)
-      ? /\b(\d{2,3})\s*$/.exec(line.text)
+    /=\s*(\d{2,3})(?!\d)/.exec(decodedText) ??
+    /\b(\d{2,3})\s*bpm\b/i.exec(decodedText) ??
+    /\b(?:bpm|m\.?\s*m\.?|tempo)\s*[:=]?\s*(\d{2,3})\b/i.exec(decodedText) ??
+    (/(?:ranchera|tempo|bpm|bolero|vals|waltz|huapango|allegro|allegretto|andante|moderato|adagio|largo|lento|vivace|presto|maestoso)/i.test(
+      decodedText
+    )
+      ? /\b(\d{2,3})\s*$/.exec(decodedText)
       : null);
   if (!match) return null;
   const perMinute = Number(match[1]);
   if (perMinute < 20 || perMinute > 400) return null;
   const number = [...line.words].reverse().find((word) => word.text === match[1]);
   const equals =
-    line.words.find((word) => word.text === '=')?.bbox ??
-    (number ? findEqualsNearNumber(gray, width, height, number.bbox) : null);
+    line.words.find(
+      (word) => word.text === '=' || decodeMaestroTempoString(word.text).startsWith('=')
+    )?.bbox ?? (number ? findEqualsNearNumber(gray, width, height, number.bbox) : null);
   let beatUnit: BeatUnit | null = null;
   let dots = 0;
   if (equals && number) {
@@ -546,12 +657,12 @@ export function detectTempo(
       }
     }
   }
-  if (!beatUnit && line.source === 'pdf') {
-    const glyph = line.text.slice(0, match.index).trim().slice(-2);
-    if (/[𝅗𝅥]/u.test(glyph)) beatUnit = 'h';
-    else if (/[♩𝅘𝅥]/u.test(glyph)) beatUnit = 'q';
-    else if (/[♪𝅘𝅥𝅮]/u.test(glyph)) beatUnit = '8';
-    dots = /\.$/.test(glyph) ? 1 : 0;
+  if (!beatUnit) {
+    const parsed = parseTempoFromText(line.text, line.source === 'pdf');
+    if (parsed?.beatUnit) {
+      beatUnit = parsed.beatUnit;
+      dots = parsed.dots;
+    }
   }
   return { beatUnit, dots, perMinute, quarterBpm: deriveQuarterBpm(beatUnit, dots, perMinute) };
 }
@@ -636,7 +747,7 @@ export function readTextIndications(lines: PageTextLine[], pages: PageVisual[]):
         status: measureNumber === null ? 'pending' : indication.status,
       });
     };
-    const style = /\b(Ranchera\s+(?:Valseada|Lenta)|Vals|Waltz|Allegro|Andante)\b/i.exec(line.text);
+    const style = TEMPO_STYLE_PATTERN.exec(line.text);
     if (style) add({ kind: 'style', status: 'recognized', text: style[1] });
     const tempo = detectTempo(line, page.gray, page.width, page.height);
     if (tempo)

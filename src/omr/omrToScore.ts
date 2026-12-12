@@ -43,6 +43,11 @@ export interface OmrMetadataHints {
   editorialKey?: string;
   lyricist?: string;
   tempo?: number;
+  metronomeMark?: {
+    beatUnit: 'w' | 'h' | 'q' | '8' | '16';
+    dots?: number;
+    perMinute: number;
+  };
   keySignature?: KeySignature;
   timeSignature?: TimeSignature;
   genre?: string;
@@ -720,6 +725,7 @@ export function convertOmrIrToScore(
     partName: hints.partName?.trim() || undefined,
     copyright: hints.copyright?.trim() || undefined,
     tempo: hints.tempo && hints.tempo >= 30 && hints.tempo <= 300 ? hints.tempo : 120,
+    metronomeMark: hints.metronomeMark,
     timeSignature,
     keySignature: initialKey,
     staves,
