@@ -497,11 +497,12 @@ export function parseTempoFromText(
     }
   }
 
-  // 2. Palabras explícitas de figura musical en español o inglés (ej. "blanca con puntillo = 60")
+  // 2. Palabras explícitas de figura musical en español o inglés (ej. "blanca con puntillo = 60", "dotted quarter = 80")
   const namedUnit =
+    /\b(dotted)\s+(whole|half|quarter|eighth|sixteenth)\s*=\s*(\d{2,3})\b/i.exec(decoded) ??
     /\b(redonda|whole|blanca|half|negra|quarter|corchea|eighth|semicorchea|sixteenth)(\s+con\s+puntillo|\s*\.|\s+dotted)?\s*=\s*(\d{2,3})\b/i.exec(
       decoded
-    ) ?? /\b(dotted)\s+(whole|half|quarter|eighth|sixteenth)\s*=\s*(\d{2,3})\b/i.exec(decoded);
+    );
   if (namedUnit) {
     const isPrefixDot = namedUnit[1].toLowerCase() === 'dotted';
     const unitWord = (isPrefixDot ? namedUnit[2] : namedUnit[1]).toLowerCase();
