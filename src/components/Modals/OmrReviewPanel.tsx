@@ -39,7 +39,10 @@ export function OmrReviewPanel({
       : `0 0 ${page?.width ?? 1} ${page?.height ?? 1}`;
 
   return (
-    <section aria-label="Revisión de lectura OMR" className="space-y-3.5 text-xs text-slate-700 dark:text-slate-300">
+    <section
+      aria-label="Revisión de lectura OMR"
+      className="space-y-3.5 text-xs text-slate-700 dark:text-slate-300"
+    >
       {result.warnings.length > 0 && (
         <details className="rounded-xl border border-amber-300 dark:border-amber-800/80 bg-amber-50/80 dark:bg-amber-950/30 p-3.5 text-amber-950 dark:text-amber-100">
           <summary className="cursor-pointer font-bold select-none text-xs flex items-center justify-between">
@@ -157,7 +160,9 @@ export function OmrReviewPanel({
                   className="p-2 rounded-lg bg-white dark:bg-studio-surface border border-slate-200/70 dark:border-studio-line text-slate-700 dark:text-slate-300 font-mono text-[11px]"
                 >
                   Página {line.page}, x={Math.round(line.bbox[0])}, y={Math.round(line.bbox[1])}:{' '}
-                  <span className="font-sans font-semibold text-slate-900 dark:text-slate-100">{line.text}</span>
+                  <span className="font-sans font-semibold text-slate-900 dark:text-slate-100">
+                    {line.text}
+                  </span>
                 </li>
               ))}
           </ul>
@@ -267,8 +272,8 @@ export function OmrReviewPanel({
                   Eventos
                 </span>
                 <p className="font-semibold text-slate-800 dark:text-slate-200">
-                  {result.report.representedEvents} eventos representados; {result.report.pendingEvents}{' '}
-                  pendientes en la fuente.
+                  {result.report.representedEvents} eventos representados;{' '}
+                  {result.report.pendingEvents} pendientes en la fuente.
                   {result.report.unparseableRecords > 0 &&
                     ` Además, ${result.report.unparseableRecords} registros ilegibles por revisar.`}
                 </p>
@@ -313,8 +318,8 @@ export function OmrReviewPanel({
                   Propuestas aceptadas
                 </span>
                 <p className="font-semibold text-slate-800 dark:text-slate-200">
-                  {result.acceptedProposals!.length} propuesta(s) aceptada(s); se conserva el borrador
-                  reconocido.
+                  {result.acceptedProposals!.length} propuesta(s) aceptada(s); se conserva el
+                  borrador reconocido.
                 </p>
               </div>
             )}
@@ -328,7 +333,8 @@ export function OmrReviewPanel({
                 </p>
               </div>
             )}
-            {(result.interventionCount !== undefined || result.reviewDurationSeconds !== undefined) && (
+            {(result.interventionCount !== undefined ||
+              result.reviewDurationSeconds !== undefined) && (
               <div className="p-2.5 rounded-lg bg-white dark:bg-studio-surface border border-slate-200/70 dark:border-studio-line">
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">
                   Esfuerzo de revisión
@@ -348,29 +354,47 @@ export function OmrReviewPanel({
         </summary>
         <ul className="mt-2.5 list-disc pl-4 space-y-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
           <li>
-            <strong className="text-slate-800 dark:text-slate-200">Restauración nativa (lossless-metadata):</strong> recupera la partitura exacta
-            cuando el PDF/PNG conserva el bloque de metadatos de Pautello.
+            <strong className="text-slate-800 dark:text-slate-200">
+              Restauración nativa (lossless-metadata):
+            </strong>{' '}
+            recupera la partitura exacta cuando el PDF/PNG conserva el bloque de metadatos de
+            Pautello.
           </li>
           <li>
-            <strong className="text-slate-800 dark:text-slate-200">Lectura automática OMR (neural-onnx):</strong> inferencia óptica CRNN-CTC en
-            WebAssembly; el porcentaje mostrado es probabilidad media de tokens CTC y{' '}
-            <strong className="text-slate-800 dark:text-slate-200">nunca equivale a exactitud musical</strong>.
+            <strong className="text-slate-800 dark:text-slate-200">
+              Lectura vectorial directa (pdf-vector):
+            </strong>{' '}
+            extrae alturas, duraciones, armadura, compás, ligaduras y BPM directamente desde los
+            trazos y glifos musicales de PDFs digitales (Finale, Sibelius, MuseScore, Dorico) sin
+            pérdida por rasterización.
           </li>
           <li>
-            <strong className="text-slate-800 dark:text-slate-200">Propuestas por revisar:</strong> divisiones de compases sobrellenos,
-            indicaciones con anclaje dudoso y textos editoriales con confianza OCR requieren
-            aceptación explícita.
+            <strong className="text-slate-800 dark:text-slate-200">
+              Lectura automática OMR (neural-onnx):
+            </strong>{' '}
+            inferencia óptica CRNN-CTC en WebAssembly; el porcentaje mostrado es probabilidad media
+            de tokens CTC y{' '}
+            <strong className="text-slate-800 dark:text-slate-200">
+              nunca equivale a exactitud musical
+            </strong>
+            .
           </li>
           <li>
-            <strong className="text-slate-800 dark:text-slate-200">Resultado confirmado:</strong> queda marcado como <em>revisado por persona</em>{' '}
-            solo cuando todos los compases, avisos e indicaciones han sido verificados sin eventos
-            pendientes; de lo contrario se identifica como <em>importado con pendientes</em>.
+            <strong className="text-slate-800 dark:text-slate-200">Propuestas por revisar:</strong>{' '}
+            divisiones de compases sobrellenos, indicaciones con anclaje dudoso y textos editoriales
+            con confianza OCR requieren aceptación explícita.
           </li>
           <li>
-            <strong className="text-slate-800 dark:text-slate-200">Límites técnicos:</strong> hasta 20 páginas PDF o 16 MB (20 MPx por página),
-            claves de Sol (G2) y Fa en cuarta (F4), una voz monofónica por pauta. Fotografías con
-            sombras, inclinación extrema o compresión agresiva pueden requerir corrección manual o
-            re-reconocimiento regional.
+            <strong className="text-slate-800 dark:text-slate-200">Resultado confirmado:</strong>{' '}
+            queda marcado como <em>revisado por persona</em> solo cuando todos los compases, avisos
+            e indicaciones han sido verificados sin eventos pendientes; de lo contrario se
+            identifica como <em>importado con pendientes</em>.
+          </li>
+          <li>
+            <strong className="text-slate-800 dark:text-slate-200">Límites técnicos:</strong> hasta
+            20 páginas PDF o 16 MB (20 MPx por página), claves de Sol (G2) y Fa en cuarta (F4), una
+            voz monofónica por pauta. Fotografías con sombras, inclinación extrema o compresión
+            agresiva pueden requerir corrección manual o re-reconocimiento regional.
           </li>
         </ul>
       </details>

@@ -25,7 +25,13 @@ import {
   type EditorialField,
   type PageTextLine,
 } from './omrPageText';
-import { readTextIndications, type OmrIndication } from './omrIndications';
+import { parseTempoFromText, readTextIndications, type OmrIndication } from './omrIndications';
+import {
+  extractVectorMusicFromPdfDocument,
+  type PdfOpsTable,
+  type PdfPageLike,
+  type VectorPdfResult,
+} from './pdfVectorExtractor';
 import {
   OmrDecodedLine,
   OmrScoreIR,
@@ -100,7 +106,7 @@ export interface OmrResult {
   windowsProcessed?: number;
   measuresDetected: number;
   notesDetected: number;
-  sourceType: 'lossless-metadata' | 'neural-onnx';
+  sourceType: 'lossless-metadata' | 'pdf-vector' | 'neural-onnx';
   ir: OmrScoreIR | null;
   sourceLinks: OmrSourceLink[];
   warnings: OmrWarning[];
@@ -176,16 +182,52 @@ function extractHintsFromPdfTextItems(
   const fullText = items.map((i) => i.str).join(' ');
   hints.fullText = fullText;
 
-  // 1. Detección de Tempo / BPM
-  // Busca expresiones como 'd. = 60', '♩ = 90', 'q = 120', 'Tempo = 60', '= 60', '60 BPM', etc.
-  const bpmMatch =
-    /(?:♩|♪|𝅗𝅥|𝅘𝅥|𝅗𝅥\.|q|h|d|j|\u2669|\u266A|[\uE1D0-\uE1EF])?\s*=\s*(\d{2,3})/i.exec(fullText) ||
-    /\b(?:tempo|m\.m\.|bpm)\s*[:=]?\s*(\d{2,3})\b/i.exec(fullText) ||
-    /(?:^|\s)=\s*(\d{2,3})\b/.exec(fullText);
-  if (bpmMatch) {
-    const parsedBpm = parseInt(bpmMatch[1], 10);
-    if (parsedBpm >= 30 && parsedBpm <= 300) {
-      hints.tempo = parsedBpm;
+  // Agrupar elementos de texto PDF en líneas horizontales coherentes (coordenadas PDF: Y crece hacia arriba)
+  const sortedItems = [...items]
+    .filter((i) => i.str.trim().length > 0)
+    .sort((a, b) => b.y - a.y || a.x - b.x);
+  const spatialLines: Array<{ text: string; y: number; x: number; fontSize: number }> = [];
+  for (const it of sortedItems) {
+    const tol = Math.max(4.5, it.fontSize * 0.45);
+    const existing = spatialLines.find(
+      (ln) =>
+        Math.abs(ln.y - it.y) <= tol && Math.abs(it.x - ln.x) <= Math.max(220, it.fontSize * 16)
+    );
+    if (existing) {
+      existing.text = `${existing.text} ${it.str.trim()}`;
+      existing.fontSize = Math.max(existing.fontSize, it.fontSize);
+    } else {
+      spatialLines.push({ text: it.str.trim(), y: it.y, x: it.x, fontSize: it.fontSize });
+    }
+  }
+
+  // 1. Detección de Tempo / BPM con conversión real de figura a BPM de negra
+  // Primero intenta parseTempoFromText (soporta Maestro `q »¡™™`, SMuFL, Unicode, `blanca = 60`, `120 BPM`)
+  for (const ln of spatialLines) {
+    const parsed = parseTempoFromText(ln.text, true);
+    if (parsed && parsed.quarterBpm && parsed.quarterBpm >= 30 && parsed.quarterBpm <= 300) {
+      hints.tempo = parsed.quarterBpm;
+      if (parsed.beatUnit) {
+        hints.metronomeMark = {
+          beatUnit: parsed.beatUnit,
+          dots: parsed.dots,
+          perMinute: parsed.perMinute,
+        };
+      }
+      break;
+    }
+  }
+  if (!hints.tempo) {
+    const bpmMatch =
+      /(?:♩|♪|𝅗𝅥|𝅘𝅥|𝅗𝅥\.|q|h|d|j|\u2669|\u266A|[\uE1D0-\uE1EF])?\s*=\s*(\d{2,3})/i.exec(fullText) ||
+      /\b(\d{2,3})\s*bpm\b/i.exec(fullText) ||
+      /\b(?:tempo|m\.m\.|bpm)\s*[:=]?\s*(\d{2,3})\b/i.exec(fullText) ||
+      /(?:^|\s)=\s*(\d{2,3})\b/.exec(fullText);
+    if (bpmMatch) {
+      const parsedBpm = parseInt(bpmMatch[1], 10);
+      if (parsedBpm >= 30 && parsedBpm <= 300) {
+        hints.tempo = parsedBpm;
+      }
     }
   }
 
@@ -330,9 +372,15 @@ async function extractPdfPagesAndMetadata(
   onProgress?: (progress: OmrProgress) => void,
   pageRange = '',
   signal?: AbortSignal,
-  previewSpacing?: (gray: Float32Array, width: number, height: number) => Promise<number[]>
+  previewSpacing?: (gray: Float32Array, width: number, height: number) => Promise<number[]>,
+  rotation?: 0 | 90 | 180 | 270
 ): Promise<{
   losslessScore: Score | null;
+  vectorExtraction: {
+    result: VectorPdfResult;
+    sourcePages: OmrSourcePage[];
+    firstPageSize: { width: number; height: number };
+  } | null;
   pages: PageGrayBuffer[];
   hints: OmrMetadataHints;
   omittedPages: number;
@@ -366,7 +414,13 @@ async function extractPdfPagesAndMetadata(
     );
     if (nativeScore) {
       await close();
-      return { losslessScore: nativeScore, pages: [], hints: {}, omittedPages: 0 };
+      return {
+        losslessScore: nativeScore,
+        vectorExtraction: null,
+        pages: [],
+        hints: {},
+        omittedPages: 0,
+      };
     }
     const selectedPages = selectPdfPages(pdfDoc.numPages, pageRange);
     const omittedPages = pdfDoc.numPages - selectedPages.length;
@@ -419,7 +473,83 @@ async function extractPdfPagesAndMetadata(
     const lossless = decodeScorePayloadFromText(joinedText);
     if (lossless) {
       await close();
-      return { losslessScore: lossless, pages: [], hints: page1Hints, omittedPages: 0 };
+      return {
+        losslessScore: lossless,
+        vectorExtraction: null,
+        pages: [],
+        hints: page1Hints,
+        omittedPages: 0,
+      };
+    }
+
+    // Capa 1.5: Extracción vectorial directa para PDFs digitales (Finale, Sibelius, MuseScore, Dorico, etc.)
+    // Solo se activa cuando no hay giro manual distinto de 0° y el PDF posee pentagramas + glifos vectoriales.
+    const canExtractVector = !rotation;
+    if (canExtractVector) {
+      onProgress?.({
+        stage: 'detecting-staves',
+        message: 'Analizando pentagramas y símbolos musicales vectoriales del PDF...',
+        percent: 25,
+        currentPage: selectedPages[0],
+        totalPages: pdfDoc.numPages,
+      });
+    }
+    const vectorResult = canExtractVector
+      ? await extractVectorMusicFromPdfDocument(
+          (pageNum) => pdfDoc.getPage(pageNum) as unknown as Promise<PdfPageLike>,
+          selectedPages,
+          pdfjs.OPS as unknown as PdfOpsTable,
+          page1Hints
+        ).catch(() => null)
+      : null;
+
+    if (vectorResult) {
+      const firstPageObj = await pdfDoc.getPage(selectedPages[0]);
+      const firstVp = firstPageObj.getViewport({ scale: 1.0 });
+      const sourcePages: OmrSourcePage[] = [];
+      if (typeof document !== 'undefined') {
+        for (const p of selectedPages) {
+          if (signal?.aborted) throw abortOmr();
+          try {
+            const page = await pdfDoc.getPage(p);
+            const vp = page.getViewport({ scale: 1.0 });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(vp.width);
+            canvas.height = Math.round(vp.height);
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              await page.render({ canvasContext: ctx, canvas, viewport: vp }).promise;
+              sourcePages.push({
+                pageNumber: p,
+                width: canvas.width,
+                height: canvas.height,
+                imageUrl: canvas.toDataURL('image/png'),
+                deskewAngleDeg: 0,
+                coordinates: 'original',
+              });
+            }
+            canvas.width = 0;
+            canvas.height = 0;
+            page.cleanup();
+          } catch {
+            // Vista previa opcional en entornos sin Canvas 2D
+          }
+        }
+      }
+      await close();
+      return {
+        losslessScore: null,
+        vectorExtraction: {
+          result: vectorResult,
+          sourcePages,
+          firstPageSize: { width: firstVp.width, height: firstVp.height },
+        },
+        pages: [],
+        hints: vectorResult.hints,
+        omittedPages,
+      };
     }
 
     // Comprobar todas las dimensiones antes de reservar incluso los lienzos de inspección.
@@ -528,7 +658,14 @@ async function extractPdfPagesAndMetadata(
       });
     }
 
-    return { losslessScore: null, pages, hints: page1Hints, omittedPages, close };
+    return {
+      losslessScore: null,
+      vectorExtraction: null,
+      pages,
+      hints: page1Hints,
+      omittedPages,
+      close,
+    };
   } catch (error) {
     await close();
     throw error;
@@ -721,7 +858,8 @@ async function recognizeScoreFromFileOnce(
         emitProgress,
         options.pdfPageRange,
         options.signal,
-        compute.previewSpacing
+        compute.previewSpacing,
+        options.rotation
       );
       pdfClose = pdfData.close;
       if (pdfData.losslessScore) {
@@ -734,6 +872,91 @@ async function recognizeScoreFromFileOnce(
           ...summarizeLosslessScore(pdfData.losslessScore),
           stageTrace,
           pageDiagnostics: [],
+        });
+      }
+      if (pdfData.vectorExtraction) {
+        const { result: vec, sourcePages, firstPageSize } = pdfData.vectorExtraction;
+        let vecHints: OmrMetadataHints = { ...vec.hints };
+        let vecEditorial: OmrResult['editorial'];
+        if (vec.textLines.length) {
+          const firstStaffTop = Math.min(
+            firstPageSize.height,
+            ...(vec.ir.lines
+              ?.filter((ln) => ln.staff.page === (vec.ir.lines?.[0]?.staff.page ?? 1))
+              .map((ln) => ln.staff.bbox[1]) ?? [firstPageSize.height * 0.25])
+          );
+          const classified = classifyPageText(
+            vec.textLines,
+            firstPageSize.width,
+            firstStaffTop,
+            firstPageSize.height
+          );
+          vecEditorial = { proposals: classified.proposals, unclassified: classified.unclassified };
+          vecHints = {
+            ...vecHints,
+            title: classified.fields.title ?? vecHints.title,
+            composer: classified.fields.composer ?? vecHints.composer,
+            arranger: classified.fields.arranger ?? vecHints.arranger,
+            partName: classified.fields.part ?? vecHints.partName,
+            subtitle: classified.fields.style ?? vecHints.subtitle,
+            copyright: classified.fields.copyright ?? vecHints.copyright,
+            level: classified.fields.level ?? vecHints.level,
+            collection: classified.fields.collection ?? vecHints.collection,
+            dedication: classified.fields.dedication ?? vecHints.dedication,
+            editorialKey: classified.fields.editorialKey ?? vecHints.editorialKey,
+          };
+        }
+        emitProgress({
+          stage: 'building-score',
+          message: 'Reconstruyendo partitura exacta desde trazos y glifos del PDF...',
+          percent: 90,
+        });
+        const vecSummary = convertOmrIrToScore(vec.ir, vecHints);
+        const vecWarnings: OmrWarning[] = [
+          ...(pdfData.omittedPages > 0
+            ? [
+                {
+                  code: 'pages-omitted',
+                  severity: 'warning' as const,
+                  provenance: 'observed' as const,
+                  message: `Se procesaron ${vec.pagesProcessed} páginas; ${pdfData.omittedPages} quedaron fuera del rango elegido.`,
+                },
+              ]
+            : []),
+          ...vec.ir.warnings,
+          ...vecSummary.warnings,
+        ];
+        emitProgress({
+          stage: 'building-score',
+          message: 'Extracción vectorial del PDF completada.',
+          percent: 100,
+        });
+        return recordBrowserOmrRun({
+          score: vecSummary.score,
+          recognizedScore: structuredClone(vecSummary.score),
+          reviewStatus: 'automatic',
+          confidence: 100,
+          pagesProcessed: vec.pagesProcessed,
+          stavesDetected: vec.stavesDetected,
+          systemsDetected: vec.systemsDetected,
+          partsDetected: vec.ir.parts.length,
+          measuresDetected: vecSummary.measuresCount,
+          notesDetected: vecSummary.notesCount,
+          sourceType: 'pdf-vector',
+          ir: vec.ir,
+          sourceLinks: vecSummary.sourceLinks,
+          warnings: vecWarnings,
+          proposals: vecSummary.proposals,
+          report: vecSummary.report,
+          metadataHints: vecSummary.metadataHints,
+          textLines: vec.textLines,
+          editorial: vecEditorial,
+          indications: vec.indications,
+          indicationPlans: vecSummary.indicationPlans,
+          stageTrace,
+          pageDiagnostics: [],
+          modelContract: null,
+          sourcePages,
         });
       }
       pages = pdfData.pages;
@@ -1060,10 +1283,19 @@ async function recognizeScoreFromFileOnce(
     )?.meter;
     if (initialMeter)
       hints.timeSignature = { beats: initialMeter.beats, beatType: initialMeter.beatType };
-    const initialTempo = indications.find(
+    const initialTempoIndication = indications.find(
       (indication) => indication.kind === 'tempo' && indication.tempo?.quarterBpm
-    )?.tempo?.quarterBpm;
-    if (initialTempo) hints.tempo = initialTempo;
+    );
+    if (initialTempoIndication?.tempo?.quarterBpm) {
+      hints.tempo = initialTempoIndication.tempo.quarterBpm;
+      if (initialTempoIndication.tempo.beatUnit) {
+        hints.metronomeMark = {
+          beatUnit: initialTempoIndication.tempo.beatUnit,
+          dots: initialTempoIndication.tempo.dots,
+          perMinute: initialTempoIndication.tempo.perMinute,
+        };
+      }
+    }
     for (const indication of indications.filter((entry) => entry.status === 'pending'))
       inputWarnings.push({
         code: `${indication.kind}-pending`,

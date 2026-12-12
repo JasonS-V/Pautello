@@ -4,6 +4,7 @@ import {
   Clef,
   KeySignature,
   Measure,
+  MetronomeMark,
   NoteDuration,
   Pitch,
   Score,
@@ -43,11 +44,7 @@ export interface OmrMetadataHints {
   editorialKey?: string;
   lyricist?: string;
   tempo?: number;
-  metronomeMark?: {
-    beatUnit: 'w' | 'h' | 'q' | '8' | '16';
-    dots?: number;
-    perMinute: number;
-  };
+  metronomeMark?: MetronomeMark;
   keySignature?: KeySignature;
   timeSignature?: TimeSignature;
   genre?: string;

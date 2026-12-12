@@ -52,6 +52,20 @@ const MAX_IMPORT_BYTES = 16 * 1024 * 1024;
 const QUARTER_NOTE_GLYPH = '\u2669';
 const DOT_SEPARATOR = '\u2022';
 
+function formatMetronomeSummary(score: Score): string {
+  const m = score.metronomeMark;
+  if (!m) return `${QUARTER_NOTE_GLYPH} = ${score.tempo} BPM`;
+  const unitLabels: Record<string, string> = {
+    w: 'Redonda',
+    h: 'Blanca',
+    q: QUARTER_NOTE_GLYPH,
+    '8': '\u266A',
+    '16': 'Semicorchea',
+  };
+  const label = `${unitLabels[m.beatUnit] ?? QUARTER_NOTE_GLYPH}${m.dots ? '.' : ''} = ${m.perMinute}`;
+  return m.beatUnit === 'q' && !m.dots ? `${label} BPM` : `${label} (${score.tempo} BPM)`;
+}
+
 interface DraftSnapshot {
   score: Score;
   selectedKey: KeySignature;
@@ -103,6 +117,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
   const [reviewedMeasureIds, setReviewedMeasureIds] = useState<string[]>([]);
   const [manualEditMeasureIds, setManualEditMeasureIds] = useState<string[]>([]);
   const [interventionCount, setInterventionCount] = useState<number>(0);
+  const [showVectorEditor, setShowVectorEditor] = useState<boolean>(false);
   const reviewStartedAt = useRef<number | null>(null);
   const [availableDraft, setAvailableDraft] = useState<OmrDraft | null>(null);
   const [draftSaveState, setDraftSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
@@ -110,7 +125,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
   );
   const draftPast = useRef<DraftSnapshot[]>([]);
   const draftFuture = useRef<DraftSnapshot[]>([]);
+  const vectorResult = omrSummary?.sourceType === 'pdf-vector';
   const neuralResult = omrSummary?.sourceType === 'neural-onnx';
+  const showDraftEditor = neuralResult || (vectorResult && showVectorEditor);
   const measureAnalysis =
     parsedScore && neuralResult ? inspectOmrMeasures(parsedScore, omrSummary.sourceLinks) : null;
   const previewScore =
@@ -266,6 +283,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
     setReviewedMeasureIds([]);
     setManualEditMeasureIds([]);
     setInterventionCount(0);
+    setShowVectorEditor(false);
     reviewStartedAt.current = Date.now();
     draftPast.current = [];
     draftFuture.current = [];
@@ -663,6 +681,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
     setReviewedMeasureIds([]);
     setManualEditMeasureIds([]);
     setInterventionCount(0);
+    setShowVectorEditor(false);
     reviewStartedAt.current = Date.now();
     setErrorMessage(null);
     setIsRunningOmr(false);
@@ -717,12 +736,52 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
       )
     : 0;
 
+  const applyAutomaticSuggestions = () => {
+    if (!parsedScore) return;
+    const proposalIds = measureAnalysis?.proposals.map((p) => p.measureId) ?? [];
+    const autoIndications =
+      omrSummary?.indicationPlans
+        ?.filter(
+          (plan) =>
+            plan.status === 'suggested' &&
+            Boolean(plan.measureId) &&
+            !acceptedIndications.includes(plan.id) &&
+            !rejectedIndications.includes(plan.id)
+        )
+        .map((plan) => plan.id) ?? [];
+    if (!proposalIds.length && !autoIndications.length) return;
+    pushDraft();
+    let nextScore = parsedScore;
+    if (proposalIds.length) {
+      nextScore = applyOmrMeasureProposals(nextScore, proposalIds);
+      setAcceptedProposals([]);
+    }
+    if (autoIndications.length && omrSummary?.ir && omrSummary.indicationPlans) {
+      const mapped = applyOmrIndications(
+        nextScore,
+        omrSummary.ir,
+        omrSummary.indicationPlans,
+        autoIndications
+      );
+      linkOmrNavigationTargets(mapped, omrSummary.ir, omrSummary.indicationPlans, [
+        ...acceptedIndications,
+        ...autoIndications,
+      ]);
+      nextScore = mapped;
+      setAcceptedIndications((ids) => [...new Set([...ids, ...autoIndications])]);
+    }
+    setParsedScore(nextScore);
+    setSelectedTempo(nextScore.tempo);
+    setSelectedTimeSignature(nextScore.timeSignature);
+    setInterventionCount((count) => count + 1);
+  };
+
   return (
     <ModalBase
       isOpen={isOpen}
       onClose={handleClose}
       ariaLabel="Importar partitura"
-      maxWidth={parsedScore && neuralResult ? 'max-w-6xl' : 'max-w-xl'}
+      maxWidth={parsedScore && showDraftEditor ? 'max-w-6xl' : 'max-w-xl'}
     >
       <ModalHeader
         icon={<Upload className="w-4 h-4" />}
@@ -950,15 +1009,17 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                     <span className="font-mono text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
                       {omrSummary.sourceType === 'lossless-metadata'
                         ? 'Restauración nativa'
-                        : `OMR ONNX ${DOT_SEPARATOR} ${omrSummary.confidence}% confianza del reconocimiento ${DOT_SEPARATOR} ${omrSummary.stavesDetected} pauta(s), ${omrSummary.systemsDetected ?? '?'} sistema(s), ${omrSummary.partsDetected ?? parsedScore.staves.length} parte(s)`}
+                        : omrSummary.sourceType === 'pdf-vector'
+                          ? `PDF Vectorial ${DOT_SEPARATOR} Lectura exacta ${DOT_SEPARATOR} ${omrSummary.stavesDetected} pauta(s), ${omrSummary.partsDetected ?? parsedScore.staves.length} parte(s)`
+                          : `OMR ONNX ${DOT_SEPARATOR} ${omrSummary.confidence}% confianza del reconocimiento ${DOT_SEPARATOR} ${omrSummary.stavesDetected} pauta(s), ${omrSummary.systemsDetected ?? '?'} sistema(s), ${omrSummary.partsDetected ?? parsedScore.staves.length} parte(s)`}
                     </span>
                   )}
                 </div>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {parsedScore.staves[0]?.measures.length || 0} compases {DOT_SEPARATOR}{' '}
                   {totalNotes} notas {DOT_SEPARATOR} {parsedScore.timeSignature.beats}/
-                  {parsedScore.timeSignature.beatType} {DOT_SEPARATOR} {QUARTER_NOTE_GLYPH} ={' '}
-                  {parsedScore.tempo} BPM
+                  {parsedScore.timeSignature.beatType} {DOT_SEPARATOR}{' '}
+                  {formatMetronomeSummary(parsedScore)}
                 </p>
               </div>
             </div>
@@ -973,7 +1034,31 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
             </button>
           </div>
 
-          {reviewResult && neuralResult && previewScore && (
+          {vectorResult && omrSummary && (
+            <div className="rounded-xl border border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/25 p-3.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 text-emerald-900 dark:text-emerald-200">
+                <div className="font-bold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Lectura automática directa desde glifos y trazos vectoriales del PDF</span>
+                </div>
+                <p className="text-[11px] text-emerald-800/90 dark:text-emerald-300/90">
+                  Notas, compases, armadura ({parsedScore.keySignature}), métrica (
+                  {parsedScore.timeSignature.beats}/{parsedScore.timeSignature.beatType}) y tempo (
+                  {formatMetronomeSummary(parsedScore)}) extraídos automáticamente.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowVectorEditor((open) => !open)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-300 dark:border-emerald-700/60 bg-white dark:bg-studio-surface text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-studio-hover transition-colors cursor-pointer shrink-0"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>{showVectorEditor ? 'Ocultar editor de compases' : 'Revisar compases'}</span>
+              </button>
+            </div>
+          )}
+
+          {reviewResult && showDraftEditor && previewScore && (
             <>
               <div className="p-2.5 rounded-xl border border-slate-200 dark:border-studio-lineSoft bg-slate-50/70 dark:bg-studio-elevated flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1012,6 +1097,23 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                     <FileText className="w-3.5 h-3.5 text-slate-400" />
                     <span>Guardar borrador</span>
                   </button>
+                  {((measureAnalysis && measureAnalysis.proposals.length > 0) ||
+                    omrSummary?.indicationPlans?.some(
+                      (p) =>
+                        p.status === 'suggested' &&
+                        Boolean(p.measureId) &&
+                        !acceptedIndications.includes(p.id) &&
+                        !rejectedIndications.includes(p.id)
+                    )) && (
+                    <button
+                      type="button"
+                      onClick={applyAutomaticSuggestions}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-300/80 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/50 transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Aplicar propuestas automáticas</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -1029,21 +1131,23 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                       const firstStaffId = previewScore.staves[0]?.id ?? null;
                       const firstItemId = firstMeasure?.items[0]?.id ?? '';
                       const updatedLinks = omrSummary?.sourceLinks?.length
-                        ? refreshOmrSourceLinks(previewScore, omrSummary.sourceLinks).map((link) => {
-                            if (link.measureId) return link;
-                            const staff =
-                              previewScore.staves[link.sourcePart] ?? previewScore.staves[0];
-                            const measure =
-                              staff?.measures[
-                                Math.min(link.sourceMeasure, (staff?.measures.length ?? 1) - 1)
-                              ] ?? firstMeasure;
-                            return {
-                              ...link,
-                              staffId: staff?.id ?? firstStaffId,
-                              measureId: measure?.id ?? firstMeasureId,
-                              itemId: measure?.items[0]?.id ?? firstItemId,
-                            };
-                          })
+                        ? refreshOmrSourceLinks(previewScore, omrSummary.sourceLinks).map(
+                            (link) => {
+                              if (link.measureId) return link;
+                              const staff =
+                                previewScore.staves[link.sourcePart] ?? previewScore.staves[0];
+                              const measure =
+                                staff?.measures[
+                                  Math.min(link.sourceMeasure, (staff?.measures.length ?? 1) - 1)
+                                ] ?? firstMeasure;
+                              return {
+                                ...link,
+                                staffId: staff?.id ?? firstStaffId,
+                                measureId: measure?.id ?? firstMeasureId,
+                                itemId: measure?.items[0]?.id ?? firstItemId,
+                              };
+                            }
+                          )
                         : [];
                       if (omrSummary?.sourceLinks?.length) {
                         setOmrSummary((current) =>
@@ -1064,7 +1168,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                         ) ?? []),
                         ...inspectOmrMeasures(previewScore, updatedLinks).warnings,
                       ];
-                      setReviewedWarningIds(nextWarnings.map((entry, idx) => `${entry.code}-${idx}`));
+                      setReviewedWarningIds(
+                        nextWarnings.map((entry, idx) => `${entry.code}-${idx}`)
+                      );
                     }}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-emerald-300/80 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
                   >
@@ -1129,7 +1235,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
               />
             </>
           )}
-          {reviewResult && !neuralResult && <OmrReviewPanel result={reviewResult} />}
+          {reviewResult && !showDraftEditor && !vectorResult && (
+            <OmrReviewPanel result={reviewResult} />
+          )}
           {neuralResult && omrSummary?.indicationPlans?.some((plan) => plan.status !== 'exact') && (
             <fieldset className="space-y-2.5 rounded-xl border border-slate-200 dark:border-studio-lineSoft bg-slate-50/70 dark:bg-studio-elevated p-3.5 text-xs text-slate-800 dark:text-slate-200">
               <legend className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 px-1">
