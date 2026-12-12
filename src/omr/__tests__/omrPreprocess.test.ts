@@ -9,6 +9,7 @@ import {
   findSystems,
   detect,
   detectAdaptive,
+  normalizeStrokeDensity,
   preprocessPage,
 } from '../omrPreprocess';
 
@@ -123,5 +124,38 @@ describe('omrPreprocess', () => {
 
     const systems = findSystems(ink, width, staves);
     expect(systems).toEqual([[0, 1]]);
+  });
+
+  it('normalizeStrokeDensity deja intactas pautas finas de 1px y atenúa trazos gruesos escaneados', () => {
+    const width = 200;
+    const height = TARGET_HEIGHT;
+    const spacing = 10;
+    const staffTop = Math.round((height - 4 * spacing) / 2);
+
+    // 1. Pauta limpia estilo Verovio: 1px por línea (5 filas densas <= 8)
+    const clean = new Float32Array(width * height);
+    for (let l = 0; l < 5; l++) {
+      const y = staffTop + l * spacing;
+      for (let x = 0; x < width; x++) clean[y * width + x] = 0.8;
+    }
+    const cleanOut = normalizeStrokeDensity(clean, width, height, spacing);
+    expect(cleanOut).toBe(clean);
+
+    // 2. Pauta escaneada con líneas gruesas (3 filas densas por línea = 15 > 8)
+    const thick = new Float32Array(width * height);
+    for (let l = 0; l < 5; l++) {
+      const y = staffTop + l * spacing;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let x = 0; x < width; x++) thick[(y + dy) * width + x] = 0.6;
+      }
+    }
+    thick[0] = 0;
+    thick[1] = 1;
+    const thickOut = normalizeStrokeDensity(thick, width, height, spacing);
+    expect(thickOut).not.toBe(thick);
+    expect(thickOut[0]).toBe(0);
+    expect(thickOut[1]).toBe(1);
+    expect(thickOut[staffTop * width + 10]).toBeLessThan(0.6);
+    expect(thickOut[staffTop * width + 10]).toBeGreaterThan(0.2);
   });
 });

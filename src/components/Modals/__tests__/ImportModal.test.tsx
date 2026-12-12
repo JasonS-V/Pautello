@@ -574,4 +574,119 @@ describe('ImportModal: avisos OMR', () => {
     expect(session.reviewDurationSeconds).toBeGreaterThanOrEqual(1);
     expect(session.recognizedScore.staves[0].measures[0].items[0].pitch?.accidental).toBeNull();
   });
+
+  it('muestra vista compacta lista para importar en pdf-vector con BPM exacto y editor opcional de compases', async () => {
+    const vectorScore: Score = {
+      ...score,
+      title: 'Flor sin Retoño',
+      tempo: 122,
+      metronomeMark: { beatUnit: 'q', dots: 0, perMinute: 122 },
+      timeSignature: { beats: 4, beatType: 4 },
+      keySignature: 'F',
+    };
+    vi.mocked(recognizeScoreFromFile).mockResolvedValue({
+      score: structuredClone(vectorScore),
+      recognizedScore: structuredClone(vectorScore),
+      reviewStatus: 'automatic',
+      confidence: 99,
+      pagesProcessed: 1,
+      stavesDetected: 1,
+      partsDetected: 1,
+      measuresDetected: 1,
+      notesDetected: 1,
+      sourceType: 'pdf-vector',
+      ir: null,
+      sourceLinks: [],
+      warnings: [],
+    });
+    const onImportScore = vi.fn();
+    render(<ImportModal isOpen onClose={vi.fn()} onImportScore={onImportScore} />);
+    fireEvent.change(screen.getByLabelText('Seleccionar archivo a importar'), {
+      target: { files: [new File(['%PDF-1.7'], 'flor-sin-retono.pdf')] },
+    });
+
+    await screen.findByText(/PDF Vectorial .* Lectura exacta/);
+    expect(screen.getAllByText(/♩ = 122 BPM/).length).toBeGreaterThan(0);
+    // El editor detallado de compases empieza colapsado para importación en un clic
+    expect(screen.queryByLabelText('Figura del evento')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Revisar compases/ }));
+    expect(screen.getByLabelText('Figura del evento')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar en el Editor' }));
+    await waitFor(() => expect(onImportScore).toHaveBeenCalled());
+    const [imported] = onImportScore.mock.calls[0];
+    expect(imported.tempo).toBe(122);
+    expect(imported.metronomeMark).toEqual({ beatUnit: 'q', dots: 0, perMinute: 122 });
+  });
+
+  it('permite aplicar propuestas automáticas en un clic para resultados neural-onnx', async () => {
+    const staff = {
+      page: 1,
+      system: 0,
+      staffIndex: 0,
+      bbox: [0, 0, 800, 100] as [number, number, number, number],
+      lineSpacingPx: 10,
+      normSpacing: 10,
+    };
+    const tokens = [
+      '*M3/4',
+      '<b>',
+      '2',
+      'C',
+      '<b>',
+      '4',
+      'D',
+      '<b>',
+      '2',
+      'E',
+      '<b>',
+      '4',
+      'F',
+      '<b>',
+      '==',
+    ].map((token, idx) => ({
+      token,
+      f0: idx * 2,
+      f1: idx * 2 + 1,
+      confidence: 0.9,
+    }));
+    const ir = assembleIR([{ staff, elements: lineFragment(tokens, staff) }]);
+    const summary = convertOmrIrToScore(ir);
+    expect(summary.proposals.length).toBeGreaterThan(0);
+
+    vi.mocked(recognizeScoreFromFile).mockResolvedValue({
+      score: summary.score,
+      recognizedScore: structuredClone(summary.score),
+      reviewStatus: 'automatic',
+      confidence: 80,
+      pagesProcessed: 1,
+      stavesDetected: 1,
+      measuresDetected: summary.measuresCount,
+      notesDetected: summary.notesCount,
+      sourceType: 'neural-onnx',
+      ir,
+      sourceLinks: summary.sourceLinks,
+      proposals: summary.proposals,
+      warnings: summary.warnings,
+    });
+    const onImportScore = vi.fn();
+    render(<ImportModal isOpen onClose={vi.fn()} onImportScore={onImportScore} />);
+    fireEvent.change(screen.getByLabelText('Seleccionar archivo a importar'), {
+      target: { files: [new File(['x'], 'escaneada.png', { type: 'image/png' })] },
+    });
+
+    const applyAllBtn = await screen.findByRole('button', {
+      name: /Aplicar propuestas automáticas/,
+    });
+    fireEvent.click(applyAllBtn);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /Aplicar propuestas automáticas/ })
+      ).not.toBeInTheDocument()
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar en el Editor' }));
+    await waitFor(() => expect(onImportScore).toHaveBeenCalled());
+    expect(onImportScore.mock.calls[0][0].staves[0].measures.length).toBeGreaterThan(1);
+  });
 });

@@ -3,6 +3,7 @@ import {
   classifyPageText,
   deriveQuarterBpm,
   findBoxedMarks,
+  groupPdfTextRegionsIntoLines,
   planTextRegions,
 } from '../omrPageText';
 
@@ -87,5 +88,18 @@ describe('page text and indications', () => {
       gray[y * 100 + 50] = 0;
     }
     expect(findBoxedMarks(gray, 100, [[0, 0, 100, 70]])).toContainEqual([20, 10, 31, 36]);
+  });
+
+  it('merges same-baseline PDF text fragments while keeping separate header columns distinct', () => {
+    const lines = groupPdfTextRegionsIntoLines(1, [
+      { text: 'Guitarrón', bbox: [40, 50, 70, 16] },
+      { text: 'José', bbox: [620, 50, 32, 16] },
+      { text: 'Alfredo', bbox: [656, 51, 48, 16] },
+      { text: '\u2669', bbox: [120, 140, 12, 18] },
+      { text: '=', bbox: [136, 141, 10, 16] },
+      { text: '122', bbox: [150, 140, 26, 18] },
+    ]);
+    expect(lines.map((l) => l.text)).toEqual(['Guitarrón', 'José Alfredo', '\u2669 = 122']);
+    expect(lines[2].words.map((w) => w.text)).toEqual(['\u2669', '=', '122']);
   });
 });

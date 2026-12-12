@@ -3,6 +3,7 @@ import {
   deriveEquivalenceQuarterBpm,
   detectTempo,
   findBarlines,
+  parseTempoFromText,
   readTextIndications,
 } from '../omrIndications';
 import type { PageTextLine } from '../omrPageText';
@@ -215,6 +216,63 @@ describe('page indications', () => {
       status: 'recognized',
       target: { kind: 'rest' },
       src: { page: 1, system: 0, staff: 0 },
+    });
+  });
+
+  it('decodes Maestro, SMuFL, Unicode, Spanish/English and explicit BPM text without inventing bare units', () => {
+    // Finale Maestro MacRoman: q »¡™™ -> quarter = 122
+    expect(parseTempoFromText('q \u00bb\u00a1\u2122\u2122', true)).toEqual({
+      beatUnit: 'q',
+      dots: 0,
+      perMinute: 122,
+      quarterBpm: 122,
+    });
+    // SMuFL half note (U+E1D3) = 60 -> quarter BPM 120
+    expect(parseTempoFromText('\uE1D3 = 60')).toEqual({
+      beatUnit: 'h',
+      dots: 0,
+      perMinute: 60,
+      quarterBpm: 120,
+    });
+    // Unicode dotted quarter = 80 -> quarter BPM 120
+    expect(parseTempoFromText('\u2669. = 80')).toEqual({
+      beatUnit: 'q',
+      dots: 1,
+      perMinute: 80,
+      quarterBpm: 120,
+    });
+    // Spanish and English beat unit names
+    expect(parseTempoFromText('blanca con puntillo = 60')).toEqual({
+      beatUnit: 'h',
+      dots: 1,
+      perMinute: 60,
+      quarterBpm: 180,
+    });
+    expect(parseTempoFromText('dotted quarter = 80')).toEqual({
+      beatUnit: 'q',
+      dots: 1,
+      perMinute: 80,
+      quarterBpm: 120,
+    });
+    // Explicit BPM notations
+    expect(parseTempoFromText('Allegro 128 BPM')).toEqual({
+      beatUnit: 'q',
+      dots: 0,
+      perMinute: 128,
+      quarterBpm: 128,
+    });
+    expect(parseTempoFromText('M.M. 96')).toEqual({
+      beatUnit: 'q',
+      dots: 0,
+      perMinute: 96,
+      quarterBpm: 96,
+    });
+    // Bare "= 60" without a recognizable beat unit must stay null (pending)
+    expect(parseTempoFromText('Ranchera = 60')).toEqual({
+      beatUnit: null,
+      dots: 0,
+      perMinute: 60,
+      quarterBpm: null,
     });
   });
 });

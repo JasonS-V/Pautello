@@ -92,6 +92,44 @@ describe('omrDecode & omrToScore pipeline', () => {
     expect(events[0].confidence).toBeGreaterThan(0.9);
   });
 
+  it('separa barras de compás y atributos fusionados cuando CTC omite el separador <b>', () => {
+    const staff: OmrStaffMeta = {
+      page: 1,
+      system: 0,
+      staffIndex: 0,
+      bbox: [0, 0, 800, 100],
+      lineSpacingPx: 10,
+      normSpacing: 10,
+    };
+    const elements = lineFragment(
+      makeEventsFromSubtokens([
+        '*clefG2',
+        '*k[f#]',
+        '*M3/4',
+        '4',
+        'g',
+        '<b>',
+        '2',
+        'a',
+        '=',
+        '2.',
+        'b',
+        '==',
+      ]),
+      staff
+    );
+    const ir = assembleIR([{ staff, elements }]);
+    const summary = convertOmrIrToScore(ir, {});
+    expect(summary.score.staves[0].clef).toBe('treble');
+    expect(summary.score.keySignature).toBe('G');
+    expect(summary.score.timeSignature).toEqual({ beats: 3, beatType: 4 });
+    expect(summary.score.staves[0].measures).toHaveLength(2);
+    expect(summary.score.staves[0].measures[0].items).toHaveLength(2);
+    expect(summary.score.staves[0].measures[1].items).toHaveLength(1);
+    expect(summary.score.staves[0].measures[1].barline).toBe('final');
+    expect(summary.report.unparseableRecords).toBe(0);
+  });
+
   it('ensambla dos partes independientes con alteraciones, puntillos y tresillos', () => {
     const staffTreble: OmrStaffMeta = {
       page: 1,
