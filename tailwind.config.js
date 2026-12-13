@@ -31,7 +31,7 @@ export default {
 
       /**
        * Sistema de color unico del proyecto. Prohibido volver a escribir un hex
-       * arbitrario (`dark:bg-[#161922]`) en un componente: todo color sale de
+       * arbitrario (`dark:bg-[#21272c]`) en un componente: todo color sale de
        * aqui. El modo claro usa la rampa `slate` de Tailwind; el modo oscuro,
        * esta escala de superficies de estudio:
        *
@@ -44,30 +44,30 @@ export default {
        *   border        bordes estructurales de panel y tarjeta
        *   borderSubtle  separadores internos y bordes de controles
        *   line/lineSoft lineas de pentagrama y bordes finos
-       *   accent        ambar de identidad (Do Central, play, foco)
+       *   accent        menta de identidad (Do Central, play, foco)
        */
       colors: {
         studio: {
-          bg: '#0c0d12',
-          surface: '#111319',
+          bg: '#12171b',
+          surface: '#1b2025',
           card: '#161922',
-          elevated: '#1d212d',
-          raised: '#262c3b',
-          hover: '#1f2330',
-          deep: '#202534',
-          border: '#232836',
-          borderSubtle: '#1a1d28',
-          line: '#2a3042',
-          lineSoft: '#282d40',
-          accent: '#f59e0b',
+          elevated: '#2b3237',
+          raised: '#383f45',
+          hover: '#30383e',
+          deep: '#171e22',
+          border: '#333b41',
+          borderSubtle: '#292f35',
+          line: '#40494e',
+          lineSoft: '#353d42',
+          accent: '#64f1cf',
           // Tinta de estado del pentagrama. Se eligen estos valores porque son
           // exactamente los que ya usaba ScoreView: mover el tono cambiaría las
           // marcas de práctica y los resaltados de selección de la partitura.
           success: '#22c55e',
           dangerStrong: '#ef4444',
-          selection: '#2563eb',
-          selectionLight: '#3b82f6',
-          selectionDeep: '#4f46e5',
+          selection: '#00785e',
+          selectionLight: '#10b98d',
+          selectionDeep: '#005b47',
 
           // Tokens semánticos de estado (Tarea 1 del plan):
           signal: '#0d9488',
@@ -80,8 +80,8 @@ export default {
         // El documento musical mantiene tinta y papel constantes incluso cuando
         // el entorno de edición usa el tema oscuro.
         score: {
-          paper: '#fffdf6',
-          ink: '#1d1d19',
+          paper: '#ffffff',
+          ink: '#000000',
           muted: '#716d63',
           rule: '#dfdacd',
         },

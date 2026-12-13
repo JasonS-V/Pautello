@@ -148,7 +148,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
               aria-label="Cambiar modo de entrada de teclado"
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all duration-150 active:scale-95 cursor-pointer border ${
                 keyboardMode === 'piano'
-                  ? 'bg-amber-100 dark:bg-amber-950/80 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                  ? 'bg-teal-100 dark:bg-teal-950/80 border-teal-300 dark:border-teal-700 text-teal-900 dark:text-teal-200'
                   : 'bg-slate-200 dark:bg-studio-line border-slate-300 dark:border-studio-border text-slate-700 dark:text-slate-300'
               }`}
               title="Cambiar modo de entrada (Piano QWERTY / Notación)"

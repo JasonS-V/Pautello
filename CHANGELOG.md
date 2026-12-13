@@ -7,6 +7,19 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [1.5.2] - 2026-12-13
+
+- Nueva interfaz de escritorio con los modos Escribir, Escuchar y Practicar en verde menta y la partitura en blanco con notación negra.
+- Barra flotante para figuras y alteraciones, piano plegable de tres octavas y reproductor inferior con navegación por compás.
+- Propiedades accesibles desde la barra izquierda, con más espacio para la partitura.
+- Importación mejorada de PDF vectoriales, con revisión automática y mejoras en la lectura del tempo y las barras de compás.
+
+## [1.5.1] - 2026-12-12
+
+- El instalador y la aplicación de escritorio incluyen el ícono de Pautello.
+- El mezclador permite elegir entre 15 instrumentos grabados. Las muestras funcionan sin conexión y se usan también al exportar WAV.
+- El teclado virtual reproduce una sola vez cada nota insertada y respeta el instrumento de la pista.
+
 ## [1.5.0] - 2026-10-29
 
 ### 🌟 Mayor Actualización de Rendimiento, Notación y Polifonía

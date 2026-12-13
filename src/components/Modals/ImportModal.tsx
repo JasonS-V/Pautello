@@ -874,7 +874,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                   value={pdfPageRange}
                   onChange={(event) => setPdfPageRange(event.target.value)}
                   placeholder="Todas, o por ejemplo 1,3-5"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-studio-line bg-white dark:bg-studio-elevated text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 outline-none transition-colors"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-studio-line bg-white dark:bg-studio-elevated text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 outline-none transition-colors"
                 />
               </label>
               <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -900,11 +900,11 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
             <div
               role="status"
               aria-live="polite"
-              className="rounded-2xl border border-amber-300 dark:border-amber-800/70 bg-amber-50/70 dark:bg-studio-elevated p-6 space-y-4"
+              className="rounded-2xl border border-teal-300 dark:border-teal-800/70 bg-teal-50/70 dark:bg-studio-elevated p-6 space-y-4"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
                     <Loader2 className="w-5 h-5 animate-spin" />
                   </div>
                   <div className="min-w-0">
@@ -916,14 +916,14 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                     </p>
                   </div>
                 </div>
-                <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-200/70 dark:bg-amber-950/80 px-2.5 py-1 rounded-lg shrink-0">
+                <span className="font-mono text-xs font-bold text-teal-700 dark:text-teal-300 bg-teal-200/70 dark:bg-teal-950/80 px-2.5 py-1 rounded-lg shrink-0">
                   {omrProgress.percent}%
                 </span>
               </div>
 
               <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-studio-surface overflow-hidden">
                 <div
-                  className="h-full bg-amber-500 transition-all duration-150 ease-out rounded-full"
+                  className="h-full bg-teal-500 transition-all duration-150 ease-out rounded-full"
                   style={{ width: `${Math.max(5, Math.min(100, omrProgress.percent))}%` }}
                 />
               </div>
@@ -963,11 +963,11 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
               }}
               className={`border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
                 isDragging
-                  ? 'border-amber-500 ring-2 ring-studio-accent/60 bg-amber-500/5 scale-[1.01]'
-                  : 'border-slate-300 dark:border-studio-line hover:border-amber-500 dark:hover:border-studio-accent bg-slate-50 dark:bg-studio-elevated'
+                  ? 'border-teal-500 ring-2 ring-studio-accent/60 bg-teal-500/5 scale-[1.01]'
+                  : 'border-slate-300 dark:border-studio-line hover:border-teal-500 dark:hover:border-studio-accent bg-slate-50 dark:bg-studio-elevated'
               }`}
             >
-              <div className="w-14 h-14 rounded-2xl bg-amber-100/70 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3 shadow-inner">
+              <div className="w-14 h-14 rounded-2xl bg-teal-100/70 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-3 shadow-inner">
                 <Upload className="w-7 h-7" />
               </div>
               <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200">
@@ -977,7 +977,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                 Formatos compatibles: .pdf, .png, .jpg, .svg, .musicxml, .xml, .mid, .json (máx. 16
                 MB)
               </p>
-              <span className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-100/80 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/50">
+              <span className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-teal-100/80 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800/50">
                 <Layers className="w-3 h-3" />
                 <span>Lectura OMR local para PDF e imágenes</span>
               </span>
@@ -1108,7 +1108,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                     <button
                       type="button"
                       onClick={applyAutomaticSuggestions}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-300/80 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/50 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-teal-300/80 dark:border-teal-700/60 bg-teal-50 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-950/50 transition-colors cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>Aplicar propuestas automáticas</span>
@@ -1284,7 +1284,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                                 [plan.id]: e.target.value,
                               }))
                             }
-                            className="rounded-lg border border-slate-300 dark:border-studio-line bg-white dark:bg-studio-elevated text-slate-900 dark:text-slate-100 px-2.5 py-1 text-xs focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 outline-none"
+                            className="rounded-lg border border-slate-300 dark:border-studio-line bg-white dark:bg-studio-elevated text-slate-900 dark:text-slate-100 px-2.5 py-1 text-xs focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 outline-none"
                           >
                             <option value="">Seleccionar compás</option>
                             {parsedScore?.staves.flatMap((staff) =>
@@ -1298,7 +1298,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                           <button
                             type="button"
                             onClick={() => acceptIndication(plan.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-slate-950 transition-colors cursor-pointer shadow-xs"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-teal-500 hover:bg-teal-600 text-slate-950 transition-colors cursor-pointer shadow-xs"
                           >
                             Aceptar asignación
                           </button>
@@ -1359,7 +1359,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                       value={value}
                       maxLength={120}
                       onChange={(event) => handleEditorialChange(field, event.target.value)}
-                      className="block w-full rounded-lg border border-slate-300 dark:border-studio-line bg-white dark:bg-studio-surface text-slate-900 dark:text-slate-100 px-2.5 py-1.5 focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 outline-none transition-colors"
+                      className="block w-full rounded-lg border border-slate-300 dark:border-studio-line bg-white dark:bg-studio-surface text-slate-900 dark:text-slate-100 px-2.5 py-1.5 focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 outline-none transition-colors"
                     />
                   </label>
                 );
@@ -1377,7 +1377,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                 return (
                   <label
                     key={proposal.measureId}
-                    className="flex items-start gap-2.5 p-2.5 rounded-lg bg-white dark:bg-studio-surface border border-slate-200 dark:border-studio-line cursor-pointer hover:border-amber-500/40 transition-colors"
+                    className="flex items-start gap-2.5 p-2.5 rounded-lg bg-white dark:bg-studio-surface border border-slate-200 dark:border-studio-line cursor-pointer hover:border-teal-500/40 transition-colors"
                   >
                     <input
                       type="checkbox"
@@ -1426,7 +1426,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                         onClick={() => handleTimeSignatureChange(ts.beats, ts.beatType)}
                         className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-white dark:bg-studio-elevated text-amber-700 dark:text-amber-400 shadow-sm border border-slate-200 dark:border-studio-lineSoft'
+                            ? 'bg-white dark:bg-studio-elevated text-teal-700 dark:text-teal-400 shadow-sm border border-slate-200 dark:border-studio-lineSoft'
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                       >
@@ -1452,7 +1452,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                     max={300}
                     value={selectedTempo}
                     onChange={(e) => handleTempoChange(parseInt(e.target.value, 10))}
-                    className="w-16 px-2 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 bg-white dark:bg-studio-surface border border-slate-300 dark:border-studio-lineSoft rounded-lg text-center focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 outline-none"
+                    className="w-16 px-2 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 bg-white dark:bg-studio-surface border border-slate-300 dark:border-studio-lineSoft rounded-lg text-center focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 outline-none"
                   />
                   <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                     BPM
@@ -1463,24 +1463,24 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
           </div>
 
           {/* Key Detection Panel */}
-          <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50/60 dark:bg-amber-950/20">
+          <div className="p-4 rounded-xl border border-teal-200 dark:border-teal-900/40 bg-teal-50/60 dark:bg-teal-950/20">
             <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
-                <Sparkles className="w-4 h-4 text-amber-500" />
+              <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 dark:text-teal-200">
+                <Sparkles className="w-4 h-4 text-teal-500" />
                 <span>Análisis Tonal Inteligente</span>
               </div>
-              <span className="text-[10px] font-bold bg-amber-200 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold bg-teal-200 dark:bg-teal-900/50 text-teal-900 dark:text-teal-200 px-2 py-0.5 rounded-full">
                 {keyConfidence}% de coincidencia
               </span>
             </div>
 
             <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed mb-3">
               Algoritmo Krumhansl-Schmuckler: La armonía dominante detectada es{' '}
-              <strong className="text-amber-900 dark:text-amber-300">{detectedKeyName}</strong>.
+              <strong className="text-teal-900 dark:text-teal-300">{detectedKeyName}</strong>.
             </p>
 
             {/* Target Key Selector */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-amber-200/60 dark:border-amber-900/30">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-teal-200/60 dark:border-teal-900/30">
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Tonalidad deseada al abrir:
               </span>
@@ -1504,7 +1504,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
 
             {/* Transpose checkbox */}
             {selectedKey !== parsedScore.keySignature && (
-              <div className="mt-3 pt-2.5 border-t border-amber-200/60 dark:border-amber-900/30 flex items-center gap-2">
+              <div className="mt-3 pt-2.5 border-t border-teal-200/60 dark:border-teal-900/30 flex items-center gap-2">
                 <input
                   type="checkbox"
                   id="transpose-check"

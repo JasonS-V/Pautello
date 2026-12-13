@@ -80,15 +80,15 @@ const CARD =
 const SECTION_TITLE =
   'text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400';
 const BTN_BASE =
-  'inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100';
+  'inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100';
 const BTN_NEUTRAL = `${BTN_BASE} border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-studio-border dark:bg-studio-surface dark:text-slate-200 dark:hover:bg-studio-raised`;
 const BTN_DANGER = `${BTN_BASE} border-rose-300/70 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20`;
-const BTN_PRIMARY = `${BTN_BASE} border-amber-400/60 bg-amber-400/90 text-slate-900 hover:bg-amber-400 dark:border-amber-500/50 dark:bg-amber-500/90 dark:hover:bg-amber-400`;
+const BTN_PRIMARY = `${BTN_BASE} border-teal-400/60 bg-teal-400/90 text-slate-900 hover:bg-teal-400 dark:border-teal-500/50 dark:bg-teal-500/90 dark:hover:bg-teal-400`;
 
 const toggleClass = (active: boolean): string =>
   `${BTN_BASE} ${
     active
-      ? 'border-amber-400/70 bg-amber-100 text-amber-800 dark:border-amber-500/50 dark:bg-amber-500/15 dark:text-amber-300'
+      ? 'border-teal-400/70 bg-teal-100 text-teal-800 dark:border-teal-500/50 dark:bg-teal-500/15 dark:text-teal-300'
       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-studio-border dark:bg-studio-surface dark:text-slate-300 dark:hover:bg-studio-raised'
   }`;
 
@@ -108,8 +108,8 @@ const FILL_STYLES: Record<FillState, { bar: string; text: string; label: string 
     label: 'Completo',
   },
   incomplete: {
-    bar: 'bg-amber-500',
-    text: 'text-amber-600 dark:text-amber-400',
+    bar: 'bg-teal-500',
+    text: 'text-teal-600 dark:text-teal-400',
     label: 'Incompleto',
   },
   overflow: {
@@ -275,7 +275,7 @@ export const MeasureInspectorTab: React.FC<MeasureInspectorTabProps> = ({
           </p>
         </div>
         {isMultiSelection && measureRange && (
-          <span className="rounded-md border border-amber-400/50 bg-amber-100 px-2 py-0.5 font-mono text-[11px] tabular-nums text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300">
+          <span className="rounded-md border border-teal-400/50 bg-teal-100 px-2 py-0.5 font-mono text-[11px] tabular-nums text-teal-800 dark:border-teal-500/40 dark:bg-teal-500/15 dark:text-teal-300">
             Rango {measureRange.start + 1}-{measureRange.end + 1} ({rangeCount})
           </span>
         )}
@@ -345,7 +345,7 @@ export const MeasureInspectorTab: React.FC<MeasureInspectorTabProps> = ({
                   ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                   : state === 'overflow'
                     ? 'border-rose-500/50 bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                    : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+                    : 'border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300';
               return (
                 <div
                   key={idx}
@@ -354,9 +354,9 @@ export const MeasureInspectorTab: React.FC<MeasureInspectorTabProps> = ({
                   title={`Compas ${idx + 1}: ${FILL_STYLES[state].label}`}
                   className={`flex h-7 select-none items-center justify-center rounded border font-mono text-[10px] tabular-nums transition-transform duration-150 active:scale-[0.98] ${stateStyle} ${
                     isCurrent
-                      ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-slate-50 dark:ring-offset-studio-card'
+                      ? 'ring-2 ring-teal-400 ring-offset-1 ring-offset-slate-50 dark:ring-offset-studio-card'
                       : inRange
-                        ? 'ring-1 ring-amber-400/60'
+                        ? 'ring-1 ring-teal-400/60'
                         : ''
                   }`}
                 >
@@ -371,7 +371,7 @@ export const MeasureInspectorTab: React.FC<MeasureInspectorTabProps> = ({
               Completo
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-sm bg-amber-500" />
+              <span className="h-2 w-2 rounded-sm bg-teal-500" />
               Incompleto
             </span>
             <span className="inline-flex items-center gap-1">
@@ -486,7 +486,7 @@ export const MeasureInspectorTab: React.FC<MeasureInspectorTabProps> = ({
                   onSetAnacrusis?.(selectedMeasureIdx, true, next);
                 }
               }}
-              className="w-20 rounded-md border border-slate-200 bg-white px-2 py-1 text-right font-mono text-xs tabular-nums text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 dark:border-studio-border dark:bg-studio-surface dark:text-slate-100"
+              className="w-20 rounded-md border border-slate-200 bg-white px-2 py-1 text-right font-mono text-xs tabular-nums text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70 dark:border-studio-border dark:bg-studio-surface dark:text-slate-100"
             />
           </label>
         )}
@@ -511,7 +511,7 @@ export const MeasureInspectorTab: React.FC<MeasureInspectorTabProps> = ({
                   Number.isFinite(next) && next > 1 ? next : undefined
                 );
               }}
-              className="w-20 rounded-md border border-slate-200 bg-white px-2 py-1 text-right font-mono text-xs tabular-nums text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 disabled:opacity-40 dark:border-studio-border dark:bg-studio-surface dark:text-slate-100"
+              className="w-20 rounded-md border border-slate-200 bg-white px-2 py-1 text-right font-mono text-xs tabular-nums text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70 disabled:opacity-40 dark:border-studio-border dark:bg-studio-surface dark:text-slate-100"
             />
           </label>
           {multimeasureCount > 0 && (

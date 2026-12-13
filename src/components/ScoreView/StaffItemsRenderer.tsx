@@ -237,7 +237,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
                 strokeDasharray="3 2"
               />
               {/* Visual Caret Bar */}
-              <g className="pointer-events-none animate-pulse text-blue-600 dark:text-blue-400 no-print">
+              <g className="pointer-events-none animate-pulse text-studio-selection no-print">
                 <line
                   x1="12"
                   y1={baseTopOffset - 6}
@@ -285,7 +285,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
               cx={item.duration === 'w' || item.duration === 'h' ? 12 : 11}
               cy={baseTopOffset + 15}
               r="2"
-              className={isItemPlaying ? 'fill-studio-accent' : 'fill-current'}
+              className={isItemPlaying ? 'fill-studio-selection' : 'fill-current'}
             />
           )}
 
@@ -294,7 +294,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
               x="0"
               y={baseTopOffset - 18}
               textAnchor="middle"
-              className="text-xs font-sans font-black fill-amber-600 dark:fill-pastel-amber select-none tracking-tight"
+              className="text-xs font-sans font-black fill-black select-none tracking-tight"
             >
               {item.chord}
             </text>
@@ -401,7 +401,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
           if (dragState?.hasMoved) return;
           onSelectItem(actualMeasureIdx, item.id, staffIdx);
           pitchInfos.forEach((pi) => {
-            audioEngine.playMidi(pitchToMidi(pi.pitch), 0.35);
+            audioEngine.playStaffMidi(score, staffIdx, pitchToMidi(pi.pitch), 0.35);
           });
         }}
         className={
@@ -418,7 +418,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
               cx={np.offsetX}
               cy={np.noteY}
               r="15"
-              className="animate-pulse fill-studio-accent/20 stroke-studio-accent"
+              className="animate-pulse fill-studio-selection/20 stroke-studio-selection"
               strokeWidth="2.5"
             />
           ))}
@@ -432,7 +432,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
               width="52"
               height="18"
               rx="4"
-              className="fill-studio-accent shadow-md"
+              className="fill-studio-selection shadow-md"
             />
             <text
               x="0"
@@ -453,14 +453,14 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
               cy={np.noteY}
               r="13"
               fill="none"
-              className="animate-pulse stroke-studio-accent no-print"
+              className="animate-pulse stroke-studio-selection no-print"
               strokeWidth="2.5"
             />
           ))}
 
         {/* Insertion Caret cursor */}
         {isItemSelected && (
-          <g className="pointer-events-none animate-pulse text-blue-600 dark:text-blue-400 no-print">
+          <g className="pointer-events-none animate-pulse text-studio-selection no-print">
             <line
               x1={stemUp ? 14 : 12}
               y1={baseTopOffset - 6}
@@ -514,9 +514,9 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
           <line
             key={`ledger-${lIdx}`}
             x1="-10"
-            y1={baseTopOffset + lineY * lineSpacing}
+            y1={baseTopOffset + staffStepToY(lineY, lineSpacing)}
             x2="10"
-            y2={baseTopOffset + lineY * lineSpacing}
+            y2={baseTopOffset + staffStepToY(lineY, lineSpacing)}
             stroke="currentColor"
             strokeWidth="1.2"
           />
@@ -557,7 +557,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
                 strokeWidth="3.2"
                 strokeLinecap="square"
                 className={`group-hover:opacity-80 transition-opacity ${
-                  isItemPlaying ? 'stroke-studio-accent' : 'stroke-current'
+                  isItemPlaying ? 'stroke-studio-selection' : 'stroke-current'
                 }`}
               />
             );
@@ -578,7 +578,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
                   : isPracticeTarget && practiceHitResult === 'incorrect'
                     ? 'fill-studio-dangerStrong stroke-studio-dangerStrong'
                     : isItemPlaying
-                      ? 'fill-studio-accent stroke-studio-accent'
+                      ? 'fill-studio-selection stroke-studio-selection'
                       : item.duration === 'w' || item.duration === 'h'
                         ? 'fill-none stroke-current'
                         : 'fill-current stroke-current'
@@ -595,7 +595,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
               y1={stemStartY}
               x2={stemX}
               y2={stemEndY}
-              className={isItemPlaying ? 'stroke-studio-accent' : 'stroke-current'}
+              className={isItemPlaying ? 'stroke-studio-selection' : 'stroke-current'}
               strokeWidth="1.5"
             />
             {/* Acciaccatura stroke through stem */}
@@ -605,7 +605,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
                 y1={stemEndY + (stemUp ? 6 : -6)}
                 x2={stemX + 6}
                 y2={stemEndY + (stemUp ? -2 : 2)}
-                className={isItemPlaying ? 'stroke-studio-accent' : 'stroke-current'}
+                className={isItemPlaying ? 'stroke-studio-selection' : 'stroke-current'}
                 strokeWidth="1.4"
               />
             )}
@@ -619,7 +619,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
             <path
               key={flagIndex}
               d={getNoteFlagPath(stemX, stemEndY, stemUp, flagIndex)}
-              className={isItemPlaying ? 'stroke-studio-accent' : 'stroke-current'}
+              className={isItemPlaying ? 'stroke-studio-selection' : 'stroke-current'}
               strokeWidth="2.5"
               fill="none"
             />
@@ -631,7 +631,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
             cx="10"
             cy={minY - 1}
             r="2"
-            className={isItemPlaying ? 'fill-studio-accent' : 'fill-current'}
+            className={isItemPlaying ? 'fill-studio-selection' : 'fill-current'}
           />
         )}
 
@@ -654,14 +654,14 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
                   width={labelWidth}
                   height={14}
                   rx={3}
-                  className="fill-white/95 stroke-blue-200/80 stroke-[0.5]"
+                  className="fill-white/95 stroke-studio-selectionLight/80 stroke-[0.5]"
                 />
                 <text
                   x="0"
                   y="1"
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  className="text-[9px] font-bold fill-blue-600 select-none pointer-events-none"
+                  className="text-[9px] font-bold fill-studio-selection select-none pointer-events-none"
                 >
                   {labelText}
                 </text>
@@ -719,7 +719,7 @@ const StaffItemsRendererImpl: React.FC<StaffItemsRendererProps> = ({
             x="0"
             y={baseTopOffset - 18}
             textAnchor="middle"
-            className="text-xs font-sans font-black fill-amber-600 dark:fill-pastel-amber select-none tracking-tight"
+            className="text-xs font-sans font-black fill-black select-none tracking-tight"
           >
             {item.chord}
           </text>

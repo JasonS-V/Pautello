@@ -140,7 +140,7 @@ export const PlayAlongModal: React.FC<PlayAlongModalProps> = ({
           }}
           className="border-2 border-dashed border-slate-300 dark:border-studio-line hover:border-studio-accent rounded-2xl p-8 flex flex-col items-center text-center cursor-pointer transition-all hover:scale-[1.01] active:scale-[0.99] group bg-slate-50 dark:bg-studio-elevated"
         >
-          <div className="p-4 rounded-2xl bg-studio-accent/10 text-amber-700 dark:text-studio-accent group-hover:scale-110 transition-transform mb-3">
+          <div className="p-4 rounded-2xl bg-studio-accent/10 text-teal-700 dark:text-studio-accent group-hover:scale-110 transition-transform mb-3">
             <UploadCloud className="w-8 h-8" />
           </div>
           <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">
@@ -157,7 +157,7 @@ export const PlayAlongModal: React.FC<PlayAlongModalProps> = ({
           {/* Track Info Card */}
           <div className="p-3.5 bg-slate-50 dark:bg-studio-elevated border border-slate-200 dark:border-studio-lineSoft rounded-xl flex items-center justify-between">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2 rounded-lg bg-studio-accent/10 text-amber-700 dark:text-studio-accent shrink-0">
+              <div className="p-2 rounded-lg bg-studio-accent/10 text-teal-700 dark:text-studio-accent shrink-0">
                 <Music className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -201,7 +201,7 @@ export const PlayAlongModal: React.FC<PlayAlongModalProps> = ({
               {/* Progress fill */}
               <div
                 className={`h-full transition-all duration-75 ${
-                  isPlaying ? 'bg-emerald-500' : 'bg-amber-500'
+                  isPlaying ? 'bg-emerald-500' : 'bg-teal-500'
                 }`}
                 style={{ width: `${progressPercent}%` }}
               />
@@ -223,7 +223,7 @@ export const PlayAlongModal: React.FC<PlayAlongModalProps> = ({
               type="button"
               onClick={isPlaying ? onPause : onPlay}
               aria-label={isPlaying ? 'Pausar reproducción' : 'Iniciar reproducción'}
-              className="px-5 py-2.5 rounded-xl bg-studio-accent hover:bg-amber-600 dark:hover:bg-amber-400 text-slate-950 shadow-xs transition-all active:scale-95 flex items-center gap-2 font-semibold text-xs cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-studio-accent hover:bg-teal-200 text-slate-950 shadow-xs transition-all active:scale-95 flex items-center gap-2 font-semibold text-xs cursor-pointer"
             >
               {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
               <span>{isPlaying ? 'Pausar' : 'Reproducir'}</span>
@@ -246,7 +246,7 @@ export const PlayAlongModal: React.FC<PlayAlongModalProps> = ({
                 <Gauge className="w-3.5 h-3.5" />
                 Velocidad de Estudio
               </span>
-              <span className="text-xs font-bold text-amber-700 dark:text-studio-accent">
+              <span className="text-xs font-bold text-teal-700 dark:text-studio-accent">
                 {playbackRate}x
               </span>
             </div>

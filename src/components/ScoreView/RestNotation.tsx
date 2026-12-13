@@ -15,7 +15,7 @@ export interface RestNotationProps {
 export const RestNotation: React.FC<RestNotationProps> = React.memo(
   ({ duration, topOffset, isPlaying }) => {
     const glyph = getRestGlyph(duration);
-    const colorClass = isPlaying ? 'fill-amber-500' : 'fill-current';
+    const colorClass = isPlaying ? 'fill-studio-selection' : 'fill-current';
 
     if (glyph.kind === 'block') {
       return (

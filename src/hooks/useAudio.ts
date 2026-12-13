@@ -19,6 +19,11 @@ export function useAudio(score: Score) {
   const [instrument, setInstrument] = useState<InstrumentType>('piano');
   const [volume, setVolume] = useState<number>(0.7);
 
+  // Las pistas de otra partitura pueden ocupar los mismos índices.
+  useEffect(() => {
+    audioEngine.resetStaffChannels();
+  }, [score.id]);
+
   // Keep score synchronized in scorePlayer
   useEffect(() => {
     scorePlayer.setScore(score);
@@ -45,6 +50,8 @@ export function useAudio(score: Score) {
       );
     }
   }, [playbackState]);
+
+  const seekMeasure = useCallback((index: number) => scorePlayer.seekMeasure(index), []);
 
   const stop = useCallback(() => {
     scorePlayer.stop();
@@ -101,6 +108,7 @@ export function useAudio(score: Score) {
     instrument,
     volume,
     togglePlay,
+    seekMeasure,
     stop,
     toggleLoop,
     toggleMetronome,

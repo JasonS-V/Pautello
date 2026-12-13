@@ -6,15 +6,17 @@ import {
   Clock,
   Music2,
   Piano,
-  Wind,
-  AudioWaveform,
-  Layers,
-  Sparkles,
   ChevronUp,
   ChevronDown,
 } from '../ui/icons';
 import { InstrumentType, audioEngine, StaffChannelState } from '../../audio/synth';
-import { Score } from '../../types/music';
+import {
+  instruments,
+  InstrumentId,
+  instrumentId,
+  resolveStaffInstrument,
+} from '../../audio/instruments';
+import { Score, isPianoGrandStaff } from '../../types/music';
 import { ModalBase } from '../ui/ModalBase';
 import { ModalHeader, ModalFooter } from '../ui/ModalChrome';
 import { modalButton } from '../ui/modalButton';
@@ -56,7 +58,7 @@ interface MixerModalProps {
   onToggleChordComping?: () => void;
   chordCompingVolume?: number;
   onSetChordCompingVolume?: (vol: number) => void;
-  score?: Score;
+  score: Score;
 }
 
 export const MixerModal: React.FC<MixerModalProps> = ({
@@ -82,40 +84,23 @@ export const MixerModal: React.FC<MixerModalProps> = ({
     audioEngine.getStaffChannels()
   );
   const [activeTab, setActiveTab] = useState<'tracks' | 'master'>('tracks');
+  const [previewTrack, setPreviewTrack] = useState(0);
 
   if (!isOpen) return null;
 
-  const instruments: {
-    id: InstrumentType;
-    name: string;
-    desc: string;
-    icon: React.ReactNode;
-  }[] = [
-    {
-      id: 'piano',
-      name: 'Piano Acústico',
-      desc: 'Muestras de piano de cola Steinway con resonancia natural',
-      icon: <Piano className="w-4 h-4" />,
-    },
-    {
-      id: 'melody',
-      name: 'Melodía Lírica',
-      desc: 'Timbre expresivo ideal para voces y vientos solistas',
-      icon: <Wind className="w-4 h-4" />,
-    },
-    {
-      id: 'bass',
-      name: 'Bajo Profundo',
-      desc: 'Contrabajo y bajo acústico con cuerpo y pegada definida',
-      icon: <AudioWaveform className="w-4 h-4" />,
-    },
-    {
-      id: 'harmony',
-      name: 'Armonía Orquestal',
-      desc: 'Ensemble de cuerdas suaves y colchón armónico envolvente',
-      icon: <Layers className="w-4 h-4" />,
-    },
-  ];
+  const ids = Object.keys(instruments) as InstrumentId[];
+  const staves = score.staves;
+  const automatic = staves.map((staff) =>
+    instrumentId(resolveStaffInstrument(staff, isPianoGrandStaff(score), instrument))
+  );
+  const testInstrument =
+    activeTab === 'tracks'
+      ? (channels[previewTrack]?.instrument ?? automatic[previewTrack] ?? instrument)
+      : instrument;
+
+  const preview = (id: InstrumentType) => {
+    audioEngine.playMidi(instruments[instrumentId(id)].demo, 0.7, 0.82, undefined, id);
+  };
 
   const tempoPresets = [
     { label: 'Largo', bpm: 60 },
@@ -133,11 +118,16 @@ export const MixerModal: React.FC<MixerModalProps> = ({
       );
     }
 
-    const notes = [60, 64, 67, 72];
-    notes.forEach((m, idx) => {
-      setTimeout(() => {
-        audioEngine.playMidi(m, 0.45, 0.85);
-      }, idx * 160);
+    const root = instruments[instrumentId(testInstrument)].demo;
+    const start = audioEngine.getCurrentTime() + 0.06;
+    [0, 4, 7, 12].forEach((offset, i) => {
+      audioEngine.playMidi(
+        root + offset,
+        i === 3 ? 0.85 : 0.42,
+        0.82,
+        start + i * 0.27,
+        testInstrument
+      );
     });
   };
 
@@ -161,20 +151,19 @@ export const MixerModal: React.FC<MixerModalProps> = ({
     toast.info('Mezclador reiniciado', 'Se restablecieron volúmenes, mute, solo y panoramas.');
   };
 
-  const staves = score?.staves || [];
   const anySoloActive = Object.values(channels).some((c) => c.solo);
 
   return (
     <ModalBase
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabel="Sintetizador y mezclador multicanal"
+      ariaLabel="Instrumentos y audio"
       maxWidth="max-w-2xl"
     >
       <ModalHeader
         icon={<Sliders className="w-4 h-4" />}
-        title="Mezclador & Sintetizador"
-        subtitle="Web Audio 44.1 kHz • Control Multipista (Mute, Solo, Pan)"
+        title="Instrumentos y audio"
+        subtitle="Instrumentos grabados · Volumen y panorama por pista"
         onClose={onClose}
         closeLabel="Cerrar mezclador"
         actions={
@@ -219,7 +208,7 @@ export const MixerModal: React.FC<MixerModalProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                Tiras de Canal por Instrumento
+                Instrumentos por pista
               </span>
               <button
                 type="button"
@@ -280,7 +269,7 @@ export const MixerModal: React.FC<MixerModalProps> = ({
                             onClick={() => updateChannel(sIdx, { solo: !ch.solo })}
                             className={`w-7 h-6 rounded text-[10px] font-bold transition-all cursor-pointer ${
                               ch.solo
-                                ? 'bg-amber-500 text-slate-950 shadow-xs ring-1 ring-amber-400'
+                                ? 'bg-studio-accent text-slate-950 shadow-xs ring-1 ring-teal-400'
                                 : 'bg-slate-200 dark:bg-studio-raised text-slate-600 dark:text-slate-300 hover:bg-slate-300'
                             }`}
                             title={ch.solo ? 'Desactivar Solo' : 'Pista en Solo'}
@@ -290,15 +279,21 @@ export const MixerModal: React.FC<MixerModalProps> = ({
 
                           {/* Instrument selector per staff */}
                           <select
-                            value={ch.instrument || instrument}
-                            onChange={(e) =>
-                              updateChannel(sIdx, { instrument: e.target.value as InstrumentType })
-                            }
+                            aria-label={`Instrumento de ${staffName}`}
+                            value={ch.instrument ? instrumentId(ch.instrument) : ''}
+                            onChange={(e) => {
+                              const selected = (e.target.value || undefined) as
+                                InstrumentId | undefined;
+                              updateChannel(sIdx, { instrument: selected });
+                              setPreviewTrack(sIdx);
+                              preview(selected ?? automatic[sIdx]);
+                            }}
                             className="text-[11px] bg-white dark:bg-studio-surface border border-slate-200 dark:border-studio-line rounded-lg px-2 py-1 text-slate-800 dark:text-slate-200 cursor-pointer outline-none focus:border-studio-accent"
                           >
-                            {instruments.map((opt) => (
-                              <option key={opt.id} value={opt.id}>
-                                {opt.name}
+                            <option value="">Auto · {instruments[automatic[sIdx]].name}</option>
+                            {ids.map((id) => (
+                              <option key={id} value={id}>
+                                {instruments[id].name}
                               </option>
                             ))}
                           </select>
@@ -366,46 +361,26 @@ export const MixerModal: React.FC<MixerModalProps> = ({
           <div className="space-y-4">
             {/* Master Instrument Timbre Selection */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Timbre Maestro Predeterminado
-                </span>
-                <button
-                  type="button"
-                  onClick={handleTestSound}
-                  className="text-[11px] font-bold text-studio-accent hover:text-amber-600 flex items-center gap-1 cursor-pointer"
-                  title="Reproducir arpegio de prueba"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>Probar Sonido</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {instruments.map((inst) => (
+              <p className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+                Instrumento predeterminado para pistas sin instrumento reconocido
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {ids.map((id) => (
                   <button
                     type="button"
-                    key={inst.id}
+                    key={id}
+                    aria-pressed={instrumentId(instrument) === id}
                     onClick={() => {
-                      onSetInstrument(inst.id);
-                      audioEngine.instrument = inst.id;
-                      audioEngine.playMidi(60, 0.4);
+                      onSetInstrument(id);
+                      preview(id);
                     }}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all duration-150 flex items-start gap-2.5 text-left hover:-translate-y-0.5 active:scale-[0.98] ${
-                      instrument === inst.id
-                        ? 'bg-amber-50 dark:bg-amber-950/30 border-studio-accent ring-1 ring-studio-accent/50 shadow-xs'
-                        : 'bg-slate-50 hover:bg-slate-100 dark:bg-studio-elevated dark:hover:bg-studio-deep border-slate-200 dark:border-studio-lineSoft'
+                    className={`px-2 py-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                      instrumentId(instrument) === id
+                        ? 'bg-teal-50 dark:bg-teal-950/30 border-studio-accent ring-1 ring-studio-accent/50'
+                        : 'bg-slate-50 dark:bg-studio-elevated border-slate-200 dark:border-studio-lineSoft hover:border-studio-accent'
                     }`}
                   >
-                    <span className="text-xl leading-none">{inst.icon}</span>
-                    <div>
-                      <span className="font-bold text-xs block text-slate-900 dark:text-white">
-                        {inst.name}
-                      </span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight block mt-0.5">
-                        {inst.desc}
-                      </span>
-                    </div>
+                    {instruments[id].name}
                   </button>
                 ))}
               </div>
@@ -518,7 +493,7 @@ export const MixerModal: React.FC<MixerModalProps> = ({
             {/* Metronome */}
             <div className="bg-slate-50 dark:bg-studio-elevated p-4 rounded-xl border border-slate-200 dark:border-studio-lineSoft flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-studio-accent/10 text-amber-700 dark:text-studio-accent">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-studio-accent/10 text-teal-700 dark:text-studio-accent">
                   <Clock className="w-4 h-4" />
                 </div>
                 <div>
@@ -536,7 +511,7 @@ export const MixerModal: React.FC<MixerModalProps> = ({
                 aria-pressed={metronomeEnabled}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95 ${
                   metronomeEnabled
-                    ? 'bg-studio-accent text-slate-950 shadow-xs ring-2 ring-studio-accent/40 hover:bg-amber-400'
+                    ? 'bg-studio-accent text-slate-950 shadow-xs ring-2 ring-studio-accent/40 hover:bg-teal-400'
                     : 'bg-slate-200 dark:bg-studio-lineSoft text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-studio-raised'
                 }`}
               >
@@ -548,7 +523,7 @@ export const MixerModal: React.FC<MixerModalProps> = ({
             <div className="bg-slate-50 dark:bg-studio-elevated p-4 rounded-xl border border-slate-200 dark:border-studio-lineSoft space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400">
                     <Piano className="w-4 h-4" />
                   </div>
                   <div>
@@ -568,7 +543,7 @@ export const MixerModal: React.FC<MixerModalProps> = ({
                     aria-pressed={chordCompingEnabled}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95 ${
                       chordCompingEnabled
-                        ? 'bg-amber-500 text-slate-950 shadow-xs ring-2 ring-amber-400/40 hover:bg-amber-400'
+                        ? 'bg-studio-accent text-slate-950 shadow-xs ring-2 ring-teal-400/40 hover:bg-teal-400'
                         : 'bg-slate-200 dark:bg-studio-lineSoft text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-studio-raised'
                     }`}
                   >
@@ -589,7 +564,7 @@ export const MixerModal: React.FC<MixerModalProps> = ({
                     step={0.05}
                     value={chordCompingVolume}
                     onChange={(e) => onSetChordCompingVolume(parseFloat(e.target.value) || 0.65)}
-                    className="w-full accent-amber-500 cursor-pointer h-1.5 bg-slate-200 dark:bg-studio-raised rounded-lg appearance-none"
+                    className="w-full accent-teal-500 cursor-pointer h-1.5 bg-slate-200 dark:bg-studio-raised rounded-lg appearance-none"
                   />
                   <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200 shrink-0">
                     {Math.round(chordCompingVolume * 100)}%
@@ -607,10 +582,10 @@ export const MixerModal: React.FC<MixerModalProps> = ({
           <button
             type="button"
             onClick={handleTestSound}
-            className="flex items-center gap-1 text-xs font-bold text-studio-accent hover:text-amber-600 active:scale-95 transition-all cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold text-studio-accent hover:text-teal-600 active:scale-95 transition-all cursor-pointer"
           >
             <Music2 className="w-3.5 h-3.5" />
-            <span>Escuchar prueba de audio</span>
+            <span>Probar {instruments[instrumentId(testInstrument)].name.toLowerCase()}</span>
           </button>
         }
       >

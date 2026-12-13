@@ -39,7 +39,7 @@ const CONTENT_SECURITY_POLICY = [
 const SW_TEMPLATE_PATH = new URL('./src/pwa/sw-template.js', import.meta.url);
 
 /** Se precarga el código y los recursos propios más los archivos de `public/`. */
-const PRECACHE_EXTENSIONS = /\.(js|css|svg)$/;
+const PRECACHE_EXTENSIONS = /\.(js|css|svg|ogg)$/;
 // `index.html` no aparece en el bundle de `generateBundle` (Vite lo procesa
 // después), así que se nombra a mano: sin él, abrir la app sin conexión fallaría.
 const ALWAYS_PRECACHE = [

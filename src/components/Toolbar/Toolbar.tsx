@@ -1,8 +1,12 @@
-import React from 'react';
+import { NoteGlyph } from '../ui/NoteGlyph';
+import { ChevronDown } from '../ui/icons';
+import { DURATION_SPANISH_NAMES } from '../../constants/pitches';
 import { NoteDuration, Accidental } from '../../types/music';
 import { ACCIDENTAL_GLYPHS } from '../../engraver/glyphPaths';
 
 interface ToolbarProps {
+  activeVoice: 1 | 2;
+  onSelectVoice: (voice: 1 | 2) => void;
   activeDuration: NoteDuration;
   onSelectDuration: (duration: NoteDuration) => void;
   isRestMode: boolean;
@@ -17,25 +21,14 @@ interface ToolbarProps {
   onToggleTie?: () => void;
 }
 
-/**
- * Botón de herramienta de notación. El estado activo usa siempre el acento
- * editorial (ámbar), nunca un color por herramienta; además lo anuncia con
- * tipografía en negrita y `aria-pressed` para no depender sólo del color.
- */
-const toolButtonClass = (active: boolean) =>
-  `flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg transition-all duration-150 ${
-    active
-      ? 'bg-studio-accent text-slate-950 font-bold shadow-xs'
-      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-studio-elevated'
-  }`;
+const durations: NoteDuration[] = ['w', 'h', 'q', '8', '16', '32'];
+const accidentals = [
+  ['#', 'Sostenido (+ / #)'],
+  ['b', 'Bemol (- / _)'],
+  ['n', 'Becuadro (N)'],
+] as const;
 
-const GroupLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold px-1.5 uppercase tracking-wider hidden md:inline select-none">
-    {children}
-  </span>
-);
-
-export const Toolbar: React.FC<ToolbarProps> = ({
+export function Toolbar({
   activeDuration,
   onSelectDuration,
   isRestMode,
@@ -44,157 +37,115 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onSelectAccidental,
   isDotted,
   onToggleDot,
-  isTuplet = false,
+  isTuplet,
   onToggleTuplet,
-  isTied = false,
+  isTied,
   onToggleTie,
-}) => {
-  const durations: { key: NoteDuration; label: string; symbol: string; shortcut: string }[] = [
-    { key: 'w', label: 'Redonda', symbol: '𝅝', shortcut: '1' },
-    { key: 'h', label: 'Blanca', symbol: '𝅗𝅥', shortcut: '2' },
-    { key: 'q', label: 'Negra', symbol: '𝅘𝅥', shortcut: '3' },
-    { key: '8', label: 'Corchea', symbol: '𝅘𝅥𝅮', shortcut: '4' },
-    { key: '16', label: 'Semicorchea', symbol: '𝅘𝅥𝅯', shortcut: '5' },
-    { key: '32', label: 'Fusa', symbol: '𝅘𝅥𝅰', shortcut: '6' },
-  ];
-
-  const accidentals: { key: NonNullable<Accidental>; symbol: string; label: string }[] = [
-    { key: '#', symbol: '♯', label: 'Sostenido (+ / #)' },
-    { key: 'b', symbol: '♭', label: 'Bemol (- / _)' },
-    { key: 'n', symbol: '♮', label: 'Becuadro (N)' },
-  ];
-
-  // Fila única compacta y responsiva: cada grupo es una superficie plana que
-  // nunca se corta; en anchos medios sólo esta barra desplaza horizontalmente.
+  activeVoice,
+  onSelectVoice,
+}: ToolbarProps) {
   return (
-    <div className="flex items-center justify-start gap-2 sm:gap-2.5 px-3 sm:px-4 py-2 bg-slate-50 dark:bg-studio-surface border-b border-slate-200 dark:border-studio-border select-none text-xs rounded-t-xl transition-colors overflow-x-auto no-scrollbar min-w-0">
-      {/* Grupo 1: Figuras (duración rítmica) */}
-      <div
-        role="group"
-        aria-label="Figuras rítmicas"
-        className="flex items-center gap-1 bg-white/80 dark:bg-studio-card p-1 rounded-lg border border-slate-200 dark:border-studio-border shrink-0"
-      >
-        <GroupLabel>Figuras:</GroupLabel>
-        {durations.map((d) => (
-          <button
-            key={d.key}
-            type="button"
-            onClick={() => onSelectDuration(d.key)}
-            aria-pressed={activeDuration === d.key && !isRestMode}
-            className={toolButtonClass(activeDuration === d.key && !isRestMode)}
-            title={`${d.label} (Tecla ${d.shortcut})`}
-            aria-label={`${d.label} (Tecla ${d.shortcut})`}
-          >
-            <span className="text-base leading-none">{d.symbol}</span>
-            <span className="text-[11px] font-medium hidden 2xl:inline">{d.label}</span>
-            <span className="text-[9px] opacity-60 font-mono">{d.shortcut}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Grupo 2: Modificadores de la figura (silencio, puntillo, tresillo, ligadura) */}
-      <div
-        role="group"
-        aria-label="Modificadores de figura"
-        className="flex items-center gap-1 bg-white/80 dark:bg-studio-card p-1 rounded-lg border border-slate-200 dark:border-studio-border shrink-0"
-      >
-        <GroupLabel>Modif:</GroupLabel>
-
-        {/* Rest Mode Toggle */}
-        <button
-          type="button"
-          onClick={onToggleRestMode}
-          aria-pressed={isRestMode}
-          className={toolButtonClass(isRestMode)}
-          title="Modo Silencio (Tecla R)"
-          aria-label="Modo Silencio (Tecla R)"
-        >
-          <span className="text-sm leading-none">𝄽</span>
-          <span className="text-[11px] font-medium hidden 2xl:inline">Silencio</span>
-          <span className="text-[9px] opacity-60 ml-0.5 font-mono">R</span>
-        </button>
-
-        {/* Dot Toggle */}
-        <button
-          type="button"
-          onClick={onToggleDot}
-          aria-pressed={isDotted}
-          className={toolButtonClass(isDotted)}
-          title="Puntillo - añade 50% de duración (Tecla .)"
-          aria-label="Puntillo (Tecla .)"
-        >
-          <span className="font-bold text-sm leading-none">•</span>
-          <span className="text-[11px] font-medium hidden 2xl:inline">Puntillo</span>
-          <span className="text-[9px] opacity-60 font-mono">.</span>
-        </button>
-
-        {/* Tuplet Toggle (Tresillo 3:2) */}
-        {onToggleTuplet && (
-          <button
-            type="button"
-            onClick={onToggleTuplet}
-            aria-pressed={isTuplet}
-            className={toolButtonClass(isTuplet)}
-            title="Tresillo (3:2) - 3 notas en lugar de 2 (Tecla T o Ctrl+3)"
-            aria-label="Tresillo (Tecla T)"
-          >
-            <span className="font-bold text-xs leading-none">┌3┐</span>
-            <span className="text-[11px] font-medium hidden 2xl:inline">Tresillo</span>
-            <span className="text-[9px] opacity-60 font-mono">T</span>
-          </button>
-        )}
-
-        {/* Tie Toggle (Ligadura de prolongación) */}
-        {onToggleTie && (
-          <button
-            type="button"
-            onClick={onToggleTie}
-            aria-pressed={isTied}
-            className={toolButtonClass(isTied)}
-            title="Ligadura de prolongación (Tecla L)"
-            aria-label="Ligadura de prolongación (Tecla L)"
-          >
-            <span className="font-black text-sm leading-none">‿</span>
-            <span className="text-[11px] font-medium hidden 2xl:inline">Ligadura</span>
-            <span className="text-[9px] opacity-60 font-mono">L</span>
-          </button>
-        )}
-      </div>
-
-      {/* Grupo 3: Alteraciones (sostenido, bemol, becuadro) */}
-      <div
-        role="group"
-        aria-label="Alteraciones"
-        className="flex items-center gap-1 bg-white/80 dark:bg-studio-card p-1 rounded-lg border border-slate-200 dark:border-studio-border shrink-0"
-      >
-        <GroupLabel>Alt:</GroupLabel>
-        {accidentals.map((a) => {
-          const glyph = ACCIDENTAL_GLYPHS[a.key];
+    <div
+      id="toolbar-container"
+      role="group"
+      aria-label="Barra de escritura"
+      className="note-palette no-print no-scrollbar"
+    >
+      <div role="group" aria-label="Figuras rítmicas">
+        {durations.map((duration, index) => {
+          const label = DURATION_SPANISH_NAMES[duration] + ' (Tecla ' + (index + 1) + ')';
           return (
             <button
-              key={a.key}
+              key={duration}
               type="button"
-              onClick={() => onSelectAccidental(activeAccidental === a.key ? null : a.key)}
-              aria-pressed={activeAccidental === a.key}
-              className={`flex items-center justify-center font-bold text-xs h-6 min-w-[24px] ${toolButtonClass(activeAccidental === a.key)}`}
-              title={a.label}
-              aria-label={a.label}
+              title={label}
+              aria-label={label}
+              aria-pressed={activeDuration === duration}
+              onClick={() => onSelectDuration(duration)}
             >
-              {glyph ? (
-                <svg
-                  viewBox={glyph.viewBox}
-                  className="w-2.5 h-3.5 fill-current inline-block pointer-events-none select-none"
-                  aria-hidden="true"
-                >
-                  <path d={glyph.d} fill="currentColor" />
-                </svg>
-              ) : (
-                a.symbol
-              )}
+              <NoteGlyph duration={duration} className="w-6 h-8" />
             </button>
           );
         })}
+        <button
+          type="button"
+          title="Modo Silencio (Tecla R)"
+          aria-label="Modo Silencio (Tecla R)"
+          aria-pressed={isRestMode}
+          onClick={onToggleRestMode}
+        >
+          <NoteGlyph duration="q" rest className="w-6 h-7" />
+        </button>
+        <button
+          type="button"
+          title="Puntillo (Tecla .)"
+          aria-label="Puntillo (Tecla .)"
+          aria-pressed={isDotted}
+          onClick={onToggleDot}
+        >
+          <span className="w-1.5 h-1.5 bg-current rounded-full" />
+        </button>
+      </div>
+      <div role="group" aria-label="Alteraciones">
+        {accidentals.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            title={label}
+            aria-label={label}
+            aria-pressed={activeAccidental === key}
+            onClick={() => onSelectAccidental(activeAccidental === key ? null : key)}
+          >
+            <svg viewBox={ACCIDENTAL_GLYPHS[key].viewBox} className="w-4 h-6" aria-hidden="true">
+              <path d={ACCIDENTAL_GLYPHS[key].d} fill="currentColor" />
+            </svg>
+          </button>
+        ))}
+        <button
+          type="button"
+          title="Ligadura de prolongación (Tecla L)"
+          aria-label="Ligadura de prolongación (Tecla L)"
+          aria-pressed={isTied}
+          onClick={onToggleTie}
+        >
+          <svg className="w-7" viewBox="0 0 32 18" aria-hidden="true">
+            <path fill="currentColor" d="M1 14Q16 -5 31 14Q16 1 1 14Z" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          title="Tresillo (Tecla T)"
+          aria-label="Tresillo (Tecla T)"
+          aria-pressed={isTuplet}
+          onClick={onToggleTuplet}
+        >
+          <svg className="w-7" viewBox="0 0 32 24" aria-hidden="true">
+            <path d="M1 15V8H10M22 8H31V15" stroke="currentColor" strokeWidth="1.6" fill="none" />
+            <text
+              x="16"
+              y="16"
+              fontSize="16"
+              fontWeight="600"
+              textAnchor="middle"
+              fill="currentColor"
+            >
+              3
+            </text>
+          </svg>
+        </button>
+      </div>
+      <div className="relative">
+        <select
+          aria-label="Voz activa"
+          className="appearance-none bg-transparent cursor-pointer text-sm font-medium pl-2 pr-7 h-10"
+          value={activeVoice}
+          onChange={(e) => onSelectVoice(e.target.value === '1' ? 1 : 2)}
+        >
+          <option value="1">Voz 1</option>
+          <option value="2">Voz 2</option>
+        </select>
+        <ChevronDown className="w-4 h-4 absolute right-1 pointer-events-none" />
       </div>
     </div>
   );
-};
+}

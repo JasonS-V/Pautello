@@ -25,6 +25,8 @@ import { ScoreSystemSvg } from './ScoreSystemSvg';
 import { ScoreDragState, GhostNoteState } from './types';
 
 export interface ScoreViewProps {
+  zoom?: number;
+  canInsert?: boolean;
   score: Score;
   selectedItemId: string | null;
   selectedMeasureIdx: number;
@@ -76,7 +78,7 @@ export interface ScoreViewProps {
 const LINE_SPACING = 10;
 const STAFF_HEIGHT = 40;
 const STAFF_SPACING = 85;
-const STAFF_TOP_OFFSET = 90;
+const STAFF_TOP_OFFSET = 58;
 const DRAG_THRESHOLD_PX = 4;
 const DRAG_REORDER_THRESHOLD_PX = 20;
 
@@ -131,6 +133,8 @@ function resolveDropTarget(
 
 const ScoreViewComponent: React.FC<ScoreViewProps> = ({
   score,
+  zoom = 100,
+  canInsert = true,
   selectedItemId,
   selectedMeasureIdx,
   selectedStaffIdx = 0,
@@ -163,6 +167,24 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
   onNavigatePreviousItem,
   onAddMeasureAfter,
 }) => {
+  const [narrow, setNarrow] = useState(false);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!viewportRef.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width < 600));
+    observer.observe(viewportRef.current);
+    return () => observer.disconnect();
+  }, []);
+  const followMeasure = playbackState.isPlaying
+    ? playbackState.currentMeasureIndex
+    : practiceTargetNote?.measureIdx;
+  useEffect(() => {
+    if (followMeasure === undefined) return;
+    viewportRef.current
+      ?.querySelector('[data-measure-idx="' + followMeasure + '"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [followMeasure]);
+  const compact = narrow && layoutMode === 'continuous';
   const [hoveredMeasureIdx, setHoveredMeasureIdx] = useState<number | null>(null);
   const [hoveredBarlineIdx, setHoveredBarlineIdx] = useState<number | null>(null);
   const [justAddedMeasureIdx, setJustAddedMeasureIdx] = useState<number | null>(null);
@@ -227,8 +249,11 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
 
   const systems = useMemo(
     () =>
-      computeSystems(primaryStaff.measures, measuresPerSystem === 0 ? 12 : measuresPerSystem || 3),
-    [primaryStaff.measures, measuresPerSystem]
+      computeSystems(
+        primaryStaff.measures,
+        compact ? 1 : measuresPerSystem === 0 ? 12 : measuresPerSystem || 3
+      ),
+    [primaryStaff.measures, measuresPerSystem, compact]
   );
   const pages = useMemo(
     () => computePages(systems, systemHeight, PAGE_OPTIONS),
@@ -258,7 +283,9 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
       const target = e.currentTarget as unknown as SVGElement;
       const svgEl = target.ownerSVGElement ?? (target as SVGSVGElement);
       const svgRect = svgEl.getBoundingClientRect();
-      const svgY = e.clientY - svgRect.top;
+      // El SVG se ajusta al ancho disponible. El grabador trabaja en unidades del viewBox.
+      const scale = svgEl.getScreenCTM?.()?.a || 1;
+      const svgY = (e.clientY - svgRect.top) / scale;
 
       let targetDisplayStaffIdx = 0;
       if (displayStaves.length > 1) {
@@ -277,7 +304,7 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
         yToStaffStep(svgY - getStaffTopOffset(targetDisplayStaffIdx), LINE_SPACING)
       );
       setHoveredStaffIdx(isPartView ? effectiveStaffIdx : targetDisplayStaffIdx);
-      setHoveredX(e.clientX - svgRect.left - measureX);
+      setHoveredX((e.clientX - svgRect.left) / scale + (svgEl.viewBox?.baseVal?.x ?? 0) - measureX);
     },
     [displayStaves, getStaffTopOffset, isPartView, effectiveStaffIdx]
   );
@@ -292,6 +319,7 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
   /** Devuelve `true` si el clic insertó algo (si no, el llamador selecciona el compás). */
   const handleStaffClick = useCallback(
     (_e: React.MouseEvent<SVGSVGElement>, mIdx: number): boolean => {
+      if (!canInsert) return false;
       if (isRestMode) {
         onInsertRestAt(mIdx, hoveredStaffIdx);
         return true;
@@ -322,6 +350,7 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
       return true;
     },
     [
+      canInsert,
       isRestMode,
       hoveredStaffIdx,
       hoveredStaffStep,
@@ -341,6 +370,7 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
       if (!startPitch) return;
       cleanupDragRef.current?.();
 
+      const scale = (e.currentTarget as SVGGElement).getScreenCTM?.()?.a || 1;
       lastPlayedPitchRef.current = pitchKey(startPitch);
       const initial: ScoreDragState = {
         itemId: item.id,
@@ -367,14 +397,20 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
         const dy = ev.clientY - prev.startY;
         if (!prev.hasMoved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
 
-        const stepDelta = Math.round(dy / (LINE_SPACING / 2));
+        const stepDelta = Math.round(dy / scale / (LINE_SPACING / 2));
         const newStep = pitchToStaffStep(prev.initialPitch, targetClef) + stepDelta;
         const newPitch = staffStepToPitch(newStep, targetClef, prev.initialPitch.accidental);
 
         const key = pitchKey(newPitch);
         if (key !== lastPlayedPitchRef.current) {
           lastPlayedPitchRef.current = key;
-          audioEngine.playMidi(pitchToMidi(newPitch), 0.2, 0.7);
+          audioEngine.playStaffMidi(
+            latestRef.current.score,
+            staffIdx,
+            pitchToMidi(newPitch),
+            0.2,
+            0.7
+          );
         }
 
         const measureCount = latestRef.current.score.staves[staffIdx]?.measures.length ?? 0;
@@ -384,7 +420,7 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
           hasMoved: true,
           currentPitch: newPitch,
           targetMeasureIdx: drop.measureIdx,
-          currentX: ev.clientX,
+          currentX: prev.startX + dx / scale,
           currentY: ev.clientY,
         };
         dragRef.current = next;
@@ -416,12 +452,14 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
           const dx = ev.clientX - current.startX;
           if (drop.measureIdx !== actualMeasureIdx || Math.abs(dx) >= DRAG_REORDER_THRESHOLD_PX) {
             const targetMeasure = staffMeasures[drop.measureIdx];
-            const rect = drop.measureEl?.getBoundingClientRect();
+            const rect = drop.measureEl
+              ?.querySelector('.measure-click-area')
+              ?.getBoundingClientRect();
             if (targetMeasure && rect) {
-              const relX = Math.max(0, ev.clientX - rect.left);
+              const relX = Math.max(0, ev.clientX - rect.left) / scale;
               const positions = calculateItemPositions(
                 targetMeasure.items,
-                rect.width,
+                rect.width / scale,
                 getMeasureTimingSignature(liveScore, drop.measureIdx)
               );
               targetItemIdx = targetMeasure.items.length;
@@ -493,6 +531,7 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
     <ScoreSystemSvg
       key={`system-${system.systemIndex}`}
       system={system}
+      systemWidth={compact ? 370 : 776}
       score={score}
       displayStaves={displayStaves}
       primaryStaff={primaryStaff}
@@ -510,7 +549,7 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
       selectedMeasureIdx={selectedMeasureIdx}
       selectedStaffIdx={selectedStaffIdx}
       measureRange={measureRange}
-      hoveredMeasureIdx={hoveredMeasureIdx}
+      hoveredMeasureIdx={canInsert ? hoveredMeasureIdx : null}
       setHoveredMeasureIdx={setHoveredMeasureIdx}
       hoveredBarlineIdx={hoveredBarlineIdx}
       setHoveredBarlineIdx={setHoveredBarlineIdx}
@@ -548,34 +587,34 @@ const ScoreViewComponent: React.FC<ScoreViewProps> = ({
   /* eslint-disable jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */
   return (
     <div
+      ref={viewportRef}
       onClick={deselect}
-      className="score-view-container flex-1 overflow-auto bg-slate-100 dark:bg-studio-bg p-3 sm:p-6 flex justify-center items-start select-none print:p-0 print:block print:w-full print:max-w-full print:overflow-visible"
+      className="score-view-container min-w-0 flex-1 overflow-auto select-none"
+      style={{ '--score-zoom': zoom / 100 } as React.CSSProperties}
     >
       <div
         onClick={(e) => {
           e.stopPropagation();
           deselect();
         }}
-        className={
-          layoutMode === 'paged'
-            ? 'score-paged-layout w-[840px] min-w-[840px] shrink-0 my-0 mx-auto flex flex-col items-center select-none print:w-full print:min-w-0 print:max-w-full print:block print:m-0'
-            : 'score-sheet bg-white text-slate-900 shadow-xl rounded-2xl p-6 sm:p-8 w-[840px] min-w-[840px] shrink-0 my-0 mx-auto border border-slate-200 dark:border-slate-300 shadow-slate-300/50 dark:shadow-black/50 transition-colors print:w-full print:min-w-0 print:max-w-full print:p-0 print:m-0 print:border-none print:shadow-none print:rounded-none'
-        }
+        className={layoutMode === 'paged' ? 'score-paged-layout mx-auto' : 'score-sheet mx-auto'}
       >
-        <ScorePageChrome
-          score={score}
-          pages={pages}
-          systems={systems}
-          layoutMode={layoutMode}
-          isPartView={isPartView}
-          effectiveStaffIdx={effectiveStaffIdx}
-          transpositionSemitones={transpositionSemitones}
-          effectiveKeySignature={effectiveKeySignature}
-          totalMeasures={totalMeasures}
-          isGrandStaff={isGrandStaff}
-          primaryStaff={primaryStaff}
-          renderSystem={renderSystem}
-        />
+        <div className={layoutMode === 'continuous' ? 'score-scroll' : undefined}>
+          <ScorePageChrome
+            score={score}
+            pages={pages}
+            systems={systems}
+            layoutMode={layoutMode}
+            isPartView={isPartView}
+            effectiveStaffIdx={effectiveStaffIdx}
+            transpositionSemitones={transpositionSemitones}
+            effectiveKeySignature={effectiveKeySignature}
+            totalMeasures={totalMeasures}
+            isGrandStaff={isGrandStaff}
+            primaryStaff={primaryStaff}
+            renderSystem={renderSystem}
+          />
+        </div>
       </div>
     </div>
   );

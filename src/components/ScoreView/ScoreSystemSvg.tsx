@@ -15,6 +15,7 @@ import { ScoreDragState, GhostNoteState } from './types';
 
 export interface ScoreSystemSvgProps {
   system: SystemInfo;
+  systemWidth?: number;
   score: Score;
   displayStaves: Staff[];
   primaryStaff: Staff;
@@ -77,9 +78,6 @@ export interface ScoreSystemSvgProps {
   onNavigatePreviousItem?: () => void;
 }
 
-/** Ancho útil del sistema: encaja en una hoja A4 de 840px con márgenes de 32px. */
-const SYSTEM_WIDTH = 776;
-
 const NAVIGATION_TEXT: Readonly<Record<string, string>> = {
   daCapo: 'D.C.',
   dalSegno: 'D.S.',
@@ -91,6 +89,7 @@ const NAVIGATION_TEXT: Readonly<Record<string, string>> = {
 
 const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
   system,
+  systemWidth = 776,
   score,
   displayStaves,
   primaryStaff,
@@ -140,7 +139,9 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
   const systemMeasures = system.measures;
   const isFirstSystem = systemIdx === 0;
 
-  const headerWidth = isFirstSystem || displayStaves.length > 1 ? 120 : 60;
+  const keyData = KEY_SIGNATURE_DATA[effectiveKeySignature as keyof typeof KEY_SIGNATURE_DATA];
+  const keyWidth = (keyData?.accidentals || 0) * 8.5;
+  const headerWidth = (isFirstSystem ? 87 : 52) + keyWidth;
   const weights = systemMeasures.map((measure, subIndex) => {
     const itemCount = Math.max(
       1,
@@ -154,15 +155,12 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
     );
   });
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0) || 1;
-  const widths = weights.map((weight) => ((SYSTEM_WIDTH - headerWidth) * weight) / totalWeight);
+  const widths = weights.map((weight) => ((systemWidth - headerWidth) * weight) / totalWeight);
   const offsets = widths.map(
     (_, i) => headerWidth + widths.slice(0, i).reduce((sum, width) => sum + width, 0)
   );
   const firstTop = getStaffTopOffset(0);
-  const keyAccidentalType: '#' | 'b' =
-    KEY_SIGNATURE_DATA[effectiveKeySignature as keyof typeof KEY_SIGNATURE_DATA]?.type === 'b'
-      ? 'b'
-      : '#';
+  const keyAccidentalType: '#' | 'b' = keyData?.type === 'b' ? 'b' : '#';
   const anacrusisOffset = primaryStaff.measures[0]?.isAnacrusis ? 0 : 1;
 
   /** Índice real en `score.staves` de la pauta visible (en vista de parte difiere de sIdx). */
@@ -195,15 +193,15 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
     return (
       <g
         transform={`translate(${Math.max(15, Math.min((widths[hoveredMeasureIdx - startMeasureIdx] ?? 60) - 25, hoveredX))}, 0)`}
-        className="ghost-note pointer-events-none no-print opacity-75 text-blue-600 dark:text-blue-400"
+        className="ghost-note pointer-events-none no-print opacity-75 text-studio-selection"
       >
         {getLedgerLines(hoveredStaffStep).map((lineY) => (
           <line
             key={`ghost-ledger-${lineY}`}
             x1={-10}
-            y1={top + lineY * lineSpacing}
+            y1={top + staffStepToY(lineY, lineSpacing)}
             x2={10}
-            y2={top + lineY * lineSpacing}
+            y2={top + staffStepToY(lineY, lineSpacing)}
             stroke="currentColor"
             strokeWidth={1.2}
           />
@@ -242,46 +240,17 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
   };
 
   return (
-    <div className="system-container relative mb-10 print:mb-4 w-full">
+    <div className="system-container relative group/system print:mb-4 w-full">
       <svg
-        width={SYSTEM_WIDTH}
+        width={systemWidth}
         height={systemHeight}
-        viewBox={`0 0 ${SYSTEM_WIDTH} ${systemHeight}`}
-        className="overflow-visible cursor-pointer print:w-full print:h-auto text-slate-900 dark:text-slate-100"
+        viewBox={`${isGrandStaff ? -20 : 0} 0 ${systemWidth + (isGrandStaff ? 20 : 0)} ${systemHeight}`}
+        className="score-system overflow-visible cursor-pointer w-full h-auto text-black"
         onMouseLeave={handleStaffMouseLeave}
       >
-        {/* Número del compás inicial del sistema */}
-        {systemIdx > 0 &&
-          (() => {
-            const startNum = startMeasureIdx + anacrusisOffset;
-            const badgeWidth = Math.max(20, String(startNum).length * 7.5 + 8);
-            const badgeY = firstTop - 26;
-            return (
-              <g className="system-measure-number select-none pointer-events-none">
-                <rect
-                  x={0}
-                  y={badgeY}
-                  width={badgeWidth}
-                  height={15}
-                  rx={3}
-                  className="fill-slate-100 stroke-slate-300"
-                  strokeWidth={1}
-                />
-                <text
-                  x={badgeWidth / 2}
-                  y={badgeY + 11.5}
-                  textAnchor="middle"
-                  className="text-[10px] font-bold font-mono fill-slate-800 select-none"
-                >
-                  {startNum}
-                </text>
-              </g>
-            );
-          })()}
-
         {/* Llave de piano del Gran Pentagrama */}
         {isGrandStaff && (
-          <g className="grand-staff-brace select-none">
+          <g transform="translate(-13 0) scale(0.8 1)" className="grand-staff-brace select-none">
             <path
               d={`M 12 ${firstTop}
                  C 2 ${firstTop + 20}, 0 ${firstTop + 45}, -7 ${firstTop + 62.5}
@@ -289,14 +258,6 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
                  C 6 ${firstTop + 105}, 4 ${firstTop + 80}, -2 ${firstTop + 62.5}
                  C 4 ${firstTop + 45}, 6 ${firstTop + 20}, 12 ${firstTop} Z`}
               className="fill-slate-800 dark:fill-slate-200"
-            />
-            <line
-              x1={12}
-              y1={firstTop}
-              x2={12}
-              y2={getStaffTopOffset(1) + staffHeight}
-              stroke="currentColor"
-              strokeWidth={2.5}
             />
           </g>
         )}
@@ -351,11 +312,11 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
                   key={`line-${sIdx}-${lineIdx}`}
                   x1={0}
                   y1={curTop + lineIdx * lineSpacing}
-                  x2={SYSTEM_WIDTH}
+                  x2={systemWidth}
                   y2={curTop + lineIdx * lineSpacing}
                   stroke="currentColor"
-                  strokeWidth={1.2}
-                  className="text-slate-300 dark:text-slate-700/80"
+                  strokeWidth={0.85}
+                  className="text-black"
                 />
               ))}
             </g>
@@ -369,11 +330,11 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
           const keySteps = getKeySignatureOffsets(curClef);
           return (
             <g key={`staff-header-${st.id || sIdx}`}>
-              {(isFirstSystem || displayStaves.length > 1) && (
+              {!isGrandStaff && (isFirstSystem || displayStaves.length > 1) && (
                 <text
-                  x={16}
-                  y={curTop - 8}
-                  className="text-[10px] font-sans font-bold fill-slate-600 dark:fill-slate-400 select-none"
+                  x={0}
+                  y={curTop - 21}
+                  className="text-[10px] font-serif italic fill-black select-none"
                 >
                   {isFirstSystem ? st.name : st.shortName || st.name}
                 </text>
@@ -469,7 +430,7 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
                 renderTimeSignatureGlyphs(
                   score.meterGlyph === 'common' ? 'C' : score.timeSignature.beats,
                   score.timeSignature.beatType,
-                  headerWidth - 28,
+                  headerWidth - 23,
                   curTop,
                   `header-ts-${st.id || sIdx}`
                 )}
@@ -543,7 +504,7 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
               }}
             >
               <rect
-                className="measure-click-area measure-hotspot transition-colors no-print cursor-pointer hover:fill-blue-500/5 dark:hover:fill-blue-500/10"
+                className="measure-click-area measure-hotspot transition-colors no-print cursor-pointer hover:fill-studio-selectionLight/5 dark:hover:fill-studio-selectionLight/10"
                 x={0}
                 y={0}
                 width={availableMeasureWidth}
@@ -557,7 +518,7 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
                   y={firstTop - 8}
                   width={availableMeasureWidth}
                   height={systemBottomY - firstTop + 16}
-                  className="meas-pulse animate-measure-flash pointer-events-none fill-blue-500/25 no-print"
+                  className="meas-pulse animate-measure-flash pointer-events-none fill-studio-selectionLight/25 no-print"
                 />
               )}
 
@@ -580,7 +541,7 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
               {/* Número de compás */}
               <text
                 x={4}
-                y={firstTop - 12}
+                y={firstTop - 16}
                 className={`text-[10px] font-mono select-none ${
                   measure.isAnacrusis
                     ? 'fill-emerald-600 dark:fill-emerald-400 font-semibold'
@@ -779,9 +740,9 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
                   height={frameHeight}
                   fill="none"
                   strokeWidth={1.5}
-                  strokeDasharray="4 2"
+
                   rx={4}
-                  className="stroke-blue-500 opacity-70 pointer-events-none no-print"
+                  className="stroke-studio-selectionLight/60 fill-studio-accent/[0.12] pointer-events-none no-print"
                 />
               )}
 
@@ -855,9 +816,9 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
               }
             >
               <rect
-                x={barlineX - 14}
+                x={barlineX - 7}
                 y={firstTop - 8}
-                width={28}
+                width={14}
                 height={systemBottomY - firstTop + 16}
                 fill="transparent"
                 className="cursor-pointer"
@@ -887,14 +848,14 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
                   rx={4}
                   strokeWidth={1}
                   className={`fill-white drop-shadow-sm transition-colors ${
-                    isHovered ? 'stroke-blue-400' : 'stroke-slate-300'
+                    isHovered ? 'stroke-studio-selectionLight' : 'stroke-slate-300'
                   }`}
                 />
                 <path
                   d={`M ${barlineX - 4} ${barlineCenterY} L ${barlineX + 4} ${barlineCenterY} M ${barlineX} ${barlineCenterY - 4} L ${barlineX} ${barlineCenterY + 4}`}
                   strokeWidth={1.75}
                   strokeLinecap="round"
-                  className="pointer-events-none stroke-blue-600"
+                  className="pointer-events-none stroke-studio-selection"
                 />
               </g>
             </g>
@@ -905,7 +866,7 @@ const ScoreSystemSvgComponent: React.FC<ScoreSystemSvgProps> = ({
       {/* Borrado del compás seleccionado (visible sin hover; excluido en selección por rango) */}
       {!measureRange &&
         systemMeasures.some((_, smIdx) => startMeasureIdx + smIdx === selectedMeasureIdx) && (
-          <div className="absolute right-0 top-0 no-print">
+          <div className="absolute right-0 top-0 opacity-0 group-hover/system:opacity-100 focus-within:opacity-100 no-print">
             <button
               type="button"
               onClick={() => onDeleteMeasure(selectedMeasureIdx)}

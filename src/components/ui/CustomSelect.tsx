@@ -76,8 +76,8 @@ export function CustomSelect<T extends string | number = string>({
           buttonClassName ||
           `w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all duration-150 cursor-pointer select-none active:scale-[0.98] outline-none ${
             isOpen
-              ? 'bg-amber-50/60 dark:bg-studio-elevated border-studio-accent ring-2 ring-studio-accent/20 text-slate-900 dark:text-white shadow-sm'
-              : 'bg-white hover:bg-slate-50 dark:bg-studio-surface dark:hover:bg-studio-card border-slate-200 dark:border-studio-line hover:border-amber-400 dark:hover:border-amber-500/60 text-slate-800 dark:text-slate-200 shadow-2xs'
+              ? 'bg-teal-50/60 dark:bg-studio-elevated border-studio-accent ring-2 ring-studio-accent/20 text-slate-900 dark:text-white shadow-sm'
+              : 'bg-white hover:bg-slate-50 dark:bg-studio-surface dark:hover:bg-studio-card border-slate-200 dark:border-studio-line hover:border-teal-400 dark:hover:border-teal-500/60 text-slate-800 dark:text-slate-200 shadow-2xs'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`
         }
       >
@@ -117,7 +117,7 @@ export function CustomSelect<T extends string | number = string>({
                   }}
                   className={`w-full text-left px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2.5 transition-all duration-150 cursor-pointer select-none group ${
                     isSelected
-                      ? 'bg-amber-100/70 dark:bg-amber-950/40 text-amber-950 dark:text-pastel-amber font-bold shadow-2xs'
+                      ? 'bg-teal-100/70 dark:bg-teal-950/40 text-teal-950 dark:text-studio-accent font-bold shadow-2xs'
                       : 'hover:bg-slate-100/90 dark:hover:bg-studio-deep text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -138,7 +138,7 @@ export function CustomSelect<T extends string | number = string>({
                       <span
                         className={`text-[9px] px-1.5 py-0.5 rounded-md font-mono font-semibold ${
                           isSelected
-                            ? 'bg-amber-200/80 dark:bg-amber-900/60 text-amber-950 dark:text-amber-200'
+                            ? 'bg-teal-200/80 dark:bg-teal-900/60 text-teal-950 dark:text-teal-200'
                             : 'bg-slate-100 dark:bg-studio-surface text-slate-500 dark:text-slate-400 group-hover:bg-slate-200 dark:group-hover:bg-studio-raised'
                         }`}
                       >

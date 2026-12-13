@@ -39,6 +39,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 import './index.css';
+import './studio.css';
 
 const container = document.getElementById('root');
 if (!container) {

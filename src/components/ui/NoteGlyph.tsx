@@ -151,9 +151,23 @@ export const NoteGlyph: React.FC<NoteGlyphProps> = ({
         )
       ) : (
         <>
-          <Notehead filled={!isHollow} />
-          {duration !== 'w' && <Stem />}
-          {flagCount > 0 && <Flags count={flagCount} />}
+          {duration === 'w' ? (
+            <ellipse
+              cx="13"
+              cy="17"
+              rx="7.2"
+              ry="4.8"
+              stroke="currentColor"
+              strokeWidth="2.7"
+              fill="none"
+            />
+          ) : (
+            <g transform={flagCount ? undefined : 'translate(3 -1)'}>
+              <Notehead filled={!isHollow} />
+              <Stem />
+              {flagCount > 0 && <Flags count={flagCount} />}
+            </g>
+          )}
         </>
       )}
     </svg>

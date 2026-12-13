@@ -31,7 +31,7 @@ describe('OnboardingTour: Tutorial de Bienvenida', () => {
 
     // Paso 2: Barra de herramientas
     expect(screen.getByText('Paso 2 de 6')).toBeDefined();
-    expect(screen.getByText('Barra de Herramientas Superior')).toBeDefined();
+    expect(screen.getByText('Barra flotante de escritura')).toBeDefined();
 
     // Avanza a Paso 3: Lienzo
     fireEvent.click(screen.getByText('Siguiente'));

@@ -37,6 +37,32 @@ export interface PerformedNote {
   endSeconds: number;
 }
 
+const dynamics: Record<string, number> = {
+  ppp: 0.25,
+  pp: 0.4,
+  p: 0.55,
+  mp: 0.7,
+  mf: 0.82,
+  f: 0.95,
+  ff: 1,
+  fff: 1,
+  sfz: 1,
+  fp: 0.95,
+  sfp: 1,
+  rfz: 1,
+};
+
+export function noteVelocity(item: ScoreItem): number {
+  const velocity = item.dynamic ? (dynamics[item.dynamic] ?? 0.8) : 0.8;
+  return item.articulation === 'accent' ? Math.min(1, velocity * 1.25) : velocity;
+}
+
+export function articulationFactor(item: ScoreItem): number {
+  if (item.articulation === 'staccato') return 0.45;
+  if (item.articulation === 'fermata') return 1.8;
+  return item.articulation === 'tenuto' ? 1 : 0.96;
+}
+
 /** Shared sounding note timeline for live playback and file export. */
 export function collectPerformedNotes(score: Score, plan: PlaybackPlan): PerformedNote[] {
   const notes: PerformedNote[] = [];

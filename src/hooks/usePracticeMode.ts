@@ -115,7 +115,7 @@ export function usePracticeMode({ score, onNoteHit }: UsePracticeModeOptions) {
         setLastHitResult('correct');
 
         // Play feedback tone
-        audioEngine.playMidi(playedMidi, 0.35, 0.9);
+        audioEngine.playStaffMidi(score, 0, playedMidi, 0.35, 0.9);
 
         // Advance to next note
         const nextIdx = currentNoteIndex + 1;
@@ -138,7 +138,7 @@ export function usePracticeMode({ score, onNoteHit }: UsePracticeModeOptions) {
         return false;
       }
     },
-    [isActive, targetNote, currentNoteIndex, playableNotes, onNoteHit, hitResultFlash]
+    [score, isActive, targetNote, currentNoteIndex, playableNotes, onNoteHit, hitResultFlash]
   );
 
   const accuracy = totalAttempts > 0 ? Math.round((correctHits / totalAttempts) * 100) : 100;

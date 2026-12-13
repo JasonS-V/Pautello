@@ -261,7 +261,7 @@ export const TunerModal: React.FC<TunerModalProps> = ({ isOpen, onClose, namingC
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
             isListening
               ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-              : 'bg-studio-accent hover:bg-amber-600 dark:hover:bg-amber-400 text-slate-950 shadow-xs'
+              : 'bg-studio-accent hover:bg-teal-200 text-slate-950 shadow-xs'
           }`}
         >
           {isListening ? (

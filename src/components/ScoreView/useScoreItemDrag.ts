@@ -107,7 +107,13 @@ export function useScoreItemDrag(options: UseScoreItemDragOptions) {
         const key = pitchKey(newPitch);
         if (key !== lastPlayedPitchRef.current) {
           lastPlayedPitchRef.current = key;
-          audioEngine.playMidi(pitchToMidi(newPitch), 0.2, 0.7);
+          audioEngine.playStaffMidi(
+            optionsRef.current.score,
+            staffIdx,
+            pitchToMidi(newPitch),
+            0.2,
+            0.7
+          );
         }
 
         const count = optionsRef.current.score.staves[staffIdx]?.measures.length ?? 0;

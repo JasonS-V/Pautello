@@ -1,13 +1,5 @@
 import React, { useState } from 'react';
-import {
-  SlidersHorizontal,
-  Undo,
-  Redo,
-  PanelRightClose,
-  PanelRightOpen,
-  Music,
-  Settings,
-} from '../ui/icons';
+import { SlidersHorizontal, Undo, Redo, X, PanelRightOpen, Music, Settings } from '../ui/icons';
 import {
   Score,
   ScoreItem,
@@ -32,6 +24,7 @@ import { MeasureInspectorTab } from './tabs/MeasureInspectorTab';
 import { ScoreMetadataTab } from './tabs/ScoreMetadataTab';
 
 export interface ScoreInspectorProps {
+  initialTab?: 'note' | 'measure' | 'score';
   score: Score;
   selectedMeasureIdx: number;
   selectedItemId: string | null;
@@ -128,6 +121,7 @@ export interface ScoreInspectorProps {
 
 export const ScoreInspector: React.FC<ScoreInspectorProps> = ({
   score,
+  initialTab = 'note',
   selectedMeasureIdx,
   selectedItemId,
   namingConvention,
@@ -199,7 +193,7 @@ export const ScoreInspector: React.FC<ScoreInspectorProps> = ({
   onDeleteSelectedMeasures,
   hasClipboardMeasures = false,
 }) => {
-  const [activeTab, setActiveTab] = useState<'note' | 'measure' | 'score'>('note');
+  const [activeTab, setActiveTab] = useState<'note' | 'measure' | 'score'>(initialTab);
   const [prevSelectedItemId, setPrevSelectedItemId] = useState<string | null>(selectedItemId);
 
   if (selectedItemId !== prevSelectedItemId) {
@@ -243,13 +237,13 @@ export const ScoreInspector: React.FC<ScoreInspectorProps> = ({
 
   return (
     <aside
-      className="w-80 border-l border-slate-200/80 dark:border-studio-border bg-white dark:bg-studio-surface flex flex-col shrink-0 no-print select-none h-full transition-all duration-200"
+      className="w-full border-l border-slate-200/80 dark:border-studio-border bg-white dark:bg-studio-surface flex flex-col shrink-0 no-print select-none h-[min(75dvh,740px)] transition-all duration-200"
       aria-label="Inspector de propiedades"
     >
       <div className="p-3 border-b border-slate-200/80 dark:border-studio-border flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-amber-500" />
+            <SlidersHorizontal className="w-4 h-4 text-studio-selection dark:text-studio-accent" />
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
               Inspector
             </h2>
@@ -283,7 +277,7 @@ export const ScoreInspector: React.FC<ScoreInspectorProps> = ({
                 title="Cerrar panel inspector"
                 aria-label="Cerrar panel inspector"
               >
-                <PanelRightClose className="w-4 h-4" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -295,7 +289,7 @@ export const ScoreInspector: React.FC<ScoreInspectorProps> = ({
             onClick={() => setActiveTab('note')}
             className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'note'
-                ? 'bg-white dark:bg-studio-deep text-amber-700 dark:text-amber-300 shadow-xs ring-1 ring-amber-500/30'
+                ? 'bg-white dark:bg-studio-accent text-teal-800 dark:text-studio-bg shadow-xs ring-1 ring-studio-accent/30'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
             title="Propiedades de la Nota o Silencio seleccionado"
@@ -309,7 +303,7 @@ export const ScoreInspector: React.FC<ScoreInspectorProps> = ({
             onClick={() => setActiveTab('measure')}
             className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'measure'
-                ? 'bg-white dark:bg-studio-deep text-amber-700 dark:text-amber-300 shadow-xs ring-1 ring-amber-500/30'
+                ? 'bg-white dark:bg-studio-accent text-teal-800 dark:text-studio-bg shadow-xs ring-1 ring-studio-accent/30'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
             title="Propiedades del Compás actual"
@@ -323,7 +317,7 @@ export const ScoreInspector: React.FC<ScoreInspectorProps> = ({
             onClick={() => setActiveTab('score')}
             className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'score'
-                ? 'bg-white dark:bg-studio-deep text-amber-700 dark:text-amber-300 shadow-xs ring-1 ring-amber-500/30'
+                ? 'bg-white dark:bg-studio-accent text-teal-800 dark:text-studio-bg shadow-xs ring-1 ring-studio-accent/30'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
             title="Estructura e Instrumentos de la Partitura"

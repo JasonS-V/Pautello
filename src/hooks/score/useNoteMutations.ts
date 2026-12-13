@@ -9,10 +9,9 @@ import {
   Articulation,
   Dynamic,
   Ornament,
-  isPianoGrandStaff,
   getItemPitches,
 } from '../../types/music';
-import { audioEngine, resolveStaffInstrument } from '../../audio/synth';
+import { audioEngine } from '../../audio/synth';
 import { pitchToMidi, getItemBeats } from '../../constants/pitches';
 import {
   getCapacityFromTimings,
@@ -55,7 +54,8 @@ export function useNoteMutations({
       pitch: Pitch | Pitch[],
       customDuration?: NoteDuration,
       targetStaffIdx?: number,
-      autoAdvance: boolean = false
+      autoAdvance: boolean = false,
+      velocity = 0.85
     ) => {
       const duration = customDuration || activeDuration;
       const staffIdxToUse = targetStaffIdx !== undefined ? targetStaffIdx : selectedStaffIdx;
@@ -78,23 +78,14 @@ export function useNoteMutations({
 
       pushHistory(score);
 
-      // Play audio feedback for the inserted pitch(es) with the staff's resolved instrument
-      const targetStaffForAudio = score.staves[staffIdxToUse] || score.staves[0];
-      const staffAudioInst = targetStaffForAudio
-        ? resolveStaffInstrument(
-            targetStaffForAudio,
-            isPianoGrandStaff(score),
-            audioEngine.instrument
-          )
-        : undefined;
-
-      if (Array.isArray(pitch)) {
-        pitch.forEach((p) => {
-          audioEngine.playMidi(pitchToMidi(p), 0.4, 0.85, undefined, staffAudioInst);
-        });
-      } else {
-        const midi = pitchToMidi(pitch);
-        audioEngine.playMidi(midi, 0.35, 0.85, undefined, staffAudioInst);
+      for (const note of Array.isArray(pitch) ? pitch : [pitch]) {
+        audioEngine.playStaffMidi(
+          score,
+          staffIdxToUse,
+          pitchToMidi(note),
+          Array.isArray(pitch) ? 0.4 : 0.35,
+          velocity
+        );
       }
 
       setScore((prev) => {
@@ -514,16 +505,8 @@ export function useNoteMutations({
             item.pitch = transposed[0];
             item.pitches = transposed;
 
-            const currentStaff = score.staves[selectedStaffIdx] || score.staves[0];
-            const currentInst = currentStaff
-              ? resolveStaffInstrument(
-                  currentStaff,
-                  isPianoGrandStaff(score),
-                  audioEngine.instrument
-                )
-              : undefined;
             transposed.forEach((tp) =>
-              audioEngine.playMidi(pitchToMidi(tp), 0.3, 0.8, undefined, currentInst)
+              audioEngine.playStaffMidi(score, selectedStaffIdx, pitchToMidi(tp), 0.3, 0.8)
             );
           }
         }
@@ -578,15 +561,7 @@ export function useNoteMutations({
             );
             item.pitches = combined;
             item.pitch = combined[0];
-            const currentStaff = score.staves[selectedStaffIdx] || score.staves[0];
-            const currentInst = currentStaff
-              ? resolveStaffInstrument(
-                  currentStaff,
-                  isPianoGrandStaff(score),
-                  audioEngine.instrument
-                )
-              : undefined;
-            audioEngine.playMidi(pitchToMidi(pitch), 0.35, 0.8, undefined, currentInst);
+            audioEngine.playStaffMidi(score, selectedStaffIdx, pitchToMidi(pitch), 0.35, 0.8);
           }
         }
         return newScore;
@@ -818,11 +793,7 @@ export function useNoteMutations({
         const item = measure.items.find((it) => it.id === selectedItemId);
         if (item && item.type === 'note' && item.pitch) {
           item.pitch.accidental = item.pitch.accidental === acc ? null : acc;
-          const currentStaff = score.staves[selectedStaffIdx] || score.staves[0];
-          const currentInst = currentStaff
-            ? resolveStaffInstrument(currentStaff, isPianoGrandStaff(score), audioEngine.instrument)
-            : undefined;
-          audioEngine.playMidi(pitchToMidi(item.pitch), 0.3, 0.8, undefined, currentInst);
+          audioEngine.playStaffMidi(score, selectedStaffIdx, pitchToMidi(item.pitch), 0.3, 0.8);
         }
         return newScore;
       });
@@ -1079,11 +1050,7 @@ export function useNoteMutations({
         const item = measure.items.find((it) => it.id === selectedItemId);
         if (item && item.type === 'note' && item.pitch) {
           item.pitch.step = step;
-          const currentStaff = score.staves[selectedStaffIdx] || score.staves[0];
-          const currentInst = currentStaff
-            ? resolveStaffInstrument(currentStaff, isPianoGrandStaff(score), audioEngine.instrument)
-            : undefined;
-          audioEngine.playMidi(pitchToMidi(item.pitch), 0.35, 0.8, undefined, currentInst);
+          audioEngine.playStaffMidi(score, selectedStaffIdx, pitchToMidi(item.pitch), 0.35, 0.8);
         }
         return newScore;
       });
@@ -1168,15 +1135,7 @@ export function useNoteMutations({
           setSelectedStaffIdx(staffIdxToUse);
 
           if (item.pitch) {
-            const currentStaff = score.staves[staffIdxToUse] || score.staves[0];
-            const currentInst = currentStaff
-              ? resolveStaffInstrument(
-                  currentStaff,
-                  isPianoGrandStaff(score),
-                  audioEngine.instrument
-                )
-              : undefined;
-            audioEngine.playMidi(pitchToMidi(item.pitch), 0.35, 0.8, undefined, currentInst);
+            audioEngine.playStaffMidi(score, staffIdxToUse, pitchToMidi(item.pitch), 0.35, 0.8);
           }
           return newScore;
         }
@@ -1244,11 +1203,7 @@ export function useNoteMutations({
         setSelectedStaffIdx(staffIdxToUse);
 
         if (item.pitch) {
-          const currentStaff = score.staves[staffIdxToUse] || score.staves[0];
-          const currentInst = currentStaff
-            ? resolveStaffInstrument(currentStaff, isPianoGrandStaff(score), audioEngine.instrument)
-            : undefined;
-          audioEngine.playMidi(pitchToMidi(item.pitch), 0.35, 0.8, undefined, currentInst);
+          audioEngine.playStaffMidi(score, staffIdxToUse, pitchToMidi(item.pitch), 0.35, 0.8);
         }
 
         return newScore;

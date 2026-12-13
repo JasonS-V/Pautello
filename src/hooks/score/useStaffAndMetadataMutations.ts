@@ -27,7 +27,9 @@ export function useStaffAndMetadataMutations({
   const [viewMode, setViewMode] = useState<'full' | 'part'>('full');
   const [activePartStaffIdx, setActivePartStaffIdx] = useState<number>(0);
   const [layoutMode, setLayoutMode] = useState<'continuous' | 'paged'>('continuous');
-  const [measuresPerSystem, setMeasuresPerSystem] = useState<number>(3);
+  const [preferredCount, setMeasuresPerSystem] = useState<number>();
+  const measuresPerSystem =
+    preferredCount ?? ((score.staves[0]?.measures.length ?? 0) <= 4 ? 2 : 4);
 
   const { setSelectedItemId, setSelectedMeasureIdx, setSelectedStaffIdx } = selection;
 

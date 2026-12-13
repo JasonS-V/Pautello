@@ -2,7 +2,6 @@ import React from 'react';
 import { Score, Staff } from '../../types/music';
 import { TRANSPOSITION_PRESETS } from '../../utils/transposition';
 import { PageInfo as LayoutPage, SystemInfo } from '../../engraver/layout';
-import { Lightbulb } from '../ui/icons';
 import { formatEmbeddedScoreMarker } from '../../omr/scorePayloadCodec';
 import { metronomeLabel } from '../../utils/musicLabels';
 
@@ -65,7 +64,7 @@ const ScorePageChromeComponent: React.FC<ScorePageChromeProps> = ({
   const embeddedPayload = formatEmbeddedScoreMarker(score);
 
   const titleBlock = (
-    <div className="text-center pt-2 pb-6 border-b border-slate-100 mb-6">
+    <div className="text-center">
       <div
         aria-hidden="true"
         className="text-[0.1px] leading-none text-transparent select-none pointer-events-none overflow-hidden h-0 w-0 print:block print:h-auto print:w-auto"
@@ -73,35 +72,25 @@ const ScorePageChromeComponent: React.FC<ScorePageChromeProps> = ({
         {embeddedPayload}
       </div>
       {isPartView && (
-        <div className="inline-block mb-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-blue-100 text-blue-700 border border-blue-200">
+        <div className="inline-block mb-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-teal-100 text-teal-800 border border-teal-200">
           Particella: {activeStaffName || 'Instrumento'} {transpositionLabel}
         </div>
       )}
-      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight font-serif text-slate-900">
-        {score.title || 'Sin Título'}
-      </h1>
-      {score.subtitle && (
-        <h2 className="text-sm sm:text-base font-serif italic text-slate-600 mt-0.5">
-          {score.subtitle}
-        </h2>
-      )}
-      <div className="flex justify-between items-end text-xs text-slate-500 mt-3 px-2">
+      <h1 className="score-title font-bold font-serif text-black">{score.title || 'Sin Título'}</h1>
+      {score.subtitle && <h2 className="text-xl font-serif italic text-black">{score.subtitle}</h2>}
+      <div className="flex justify-between items-end text-black mt-2 px-1">
         <div className="text-left font-serif italic">
           {score.lyricist && (
             <div className="text-slate-700 font-medium">Letra / Arr.: {score.lyricist}</div>
           )}
-          <div className="font-mono text-[11px] text-slate-400 mt-0.5">
+          <div className="font-serif font-semibold text-lg">
             {score.metronomeMark
               ? metronomeLabel(score.metronomeMark)
-              : `${NOTE_SYMBOL} = ${score.tempo}`}{' '}
-            ({score.timeSignature.beats}/{score.timeSignature.beatType}) {SEPARATOR}{' '}
-            {effectiveKeySignature}
+              : `${NOTE_SYMBOL} = ${score.tempo}`}
           </div>
         </div>
         <div className="text-right">
-          <span className="font-serif italic font-medium text-sm text-slate-800">
-            {score.composer || 'Compositor'}
-          </span>
+          <span className="font-serif italic font-medium text-lg text-black">{score.composer}</span>
           {score.partName && !isPartView && (
             <div className="text-[11px] font-sans text-slate-400 font-medium mt-0.5">
               {score.partName}
@@ -115,11 +104,11 @@ const ScorePageChromeComponent: React.FC<ScorePageChromeProps> = ({
   return (
     <>
       {layoutMode === 'paged' ? (
-        <div className="score-pages-wrapper flex flex-col items-center gap-8 py-4 print:py-0 print:gap-0 print:block w-full">
+        <div className="score-pages-wrapper flex flex-col items-center gap-8 print:py-0 print:gap-0 print:block w-full">
           {pages.map((page) => (
             <div
               key={`page-${page.pageNumber}`}
-              className="score-page relative bg-white text-slate-900 shadow-xl border border-slate-200 dark:border-slate-300 rounded-sm w-[840px] min-w-[840px] shrink-0 min-h-[1188px] p-8 flex flex-col justify-between print:shadow-none print:border-none print:m-0 print:p-0 print:w-full print:min-w-0 print:max-w-full print:min-h-0 print:block box-border shadow-slate-300/50 dark:shadow-black/50"
+              className="score-page relative bg-white text-slate-900 shadow-xl border border-slate-200 dark:border-slate-300 rounded-sm w-full shrink-0 aspect-[210/297] p-8 flex flex-col justify-between print:shadow-none print:border-none print:m-0 print:p-0 print:w-full print:min-w-0 print:max-w-full print:min-h-0 print:block box-border shadow-slate-300/50 dark:shadow-black/50"
               style={{ breakAfter: 'page', pageBreakAfter: 'always' }}
             >
               {page.pageIndex === 0 ? (
@@ -155,25 +144,16 @@ const ScorePageChromeComponent: React.FC<ScorePageChromeProps> = ({
           ))}
         </div>
       ) : (
-        <div className="w-full">
+        <div className="score-music">
           {titleBlock}
           {systems.map((system) => renderSystem(system))}
         </div>
       )}
 
-      <div className="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between text-xs text-slate-500 no-print">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
-            <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
-            <span>Guía Rápida:</span>
-          </span>
-          <span>{guideMessage}</span>
-        </div>
-        <div className="text-[11px] font-mono text-slate-400">
-          Total compases: {totalMeasures} {SEPARATOR} Instrumentos: {score.staves.length}{' '}
-          {SEPARATOR} Vista: {viewLabel}
-        </div>
-      </div>
+      <p className="sr-only no-print">
+        Guía Rápida: {guideMessage} Total compases: {totalMeasures} {SEPARATOR} Instrumentos:{' '}
+        {score.staves.length} {SEPARATOR} Vista: {viewLabel} {SEPARATOR} {effectiveKeySignature}
+      </p>
     </>
   );
 };

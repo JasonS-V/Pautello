@@ -110,7 +110,7 @@ export const ModalBase: React.FC<ModalBaseProps> = ({
         tabIndex={-1}
         className={`relative w-full ${maxWidth} ${
           clipPanel ? 'overflow-hidden' : 'max-h-[90vh] overflow-y-auto'
-        } bg-white dark:bg-studio-card text-slate-900 dark:text-slate-100 rounded-2xl border border-slate-200 dark:border-studio-border shadow-2xl p-6 outline-none animate-modal-pop`}
+        } bg-white dark:bg-studio-card text-slate-900 dark:text-slate-100 rounded-2xl border border-teal-200 dark:border-studio-accent/25 shadow-2xl p-6 outline-none animate-modal-pop`}
       >
         {children}
       </div>

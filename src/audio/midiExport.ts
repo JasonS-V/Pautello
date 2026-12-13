@@ -1,20 +1,16 @@
 import { Score, isPianoGrandStaff } from '../types/music';
-import { resolveStaffInstrument } from './synth';
-import { buildPlaybackPlan, collectPerformedNotes } from './playbackPlan';
+import { instrumentId, instruments, resolveStaffInstrument } from './instruments';
+import {
+  buildPlaybackPlan,
+  collectPerformedNotes,
+  articulationFactor,
+  noteVelocity,
+} from './playbackPlan';
 
 export interface MidiExportOptions {
   format?: 0 | 1;
 }
 
-const INSTRUMENT_GM_PROGRAM: Record<string, number> = {
-  piano: 0,
-  melody: 73,
-  bass: 32,
-  harmony: 48,
-  marimba: 12,
-  strings: 48,
-  flute: 73,
-};
 const TICKS_PER_QUARTER = 960;
 
 export function writeVariableLength(value: number): number[] {
@@ -113,7 +109,7 @@ export function exportScoreToMidi(score: Score, options?: MidiExportOptions): Bl
     destination.push({
       tick: 0,
       priority: 5,
-      bytes: [0xc0 | channel, INSTRUMENT_GM_PROGRAM[instrument] ?? 0],
+      bytes: [0xc0 | channel, instruments[instrumentId(instrument)].program],
     });
   });
 
@@ -122,23 +118,9 @@ export function exportScoreToMidi(score: Score, options?: MidiExportOptions): Bl
     const channel = note.staffIndex >= 9 ? (note.staffIndex + 1) % 16 : note.staffIndex;
     const start = Math.round(note.startBeat * TICKS_PER_QUARTER);
     const total = Math.round((note.endBeat - note.startBeat) * TICKS_PER_QUARTER);
-    const factor =
-      note.item.articulation === 'staccato'
-        ? 0.45
-        : note.item.articulation === 'fermata'
-          ? 1.8
-          : note.item.articulation === 'tenuto'
-            ? 1
-            : 0.96;
+    const factor = articulationFactor(note.item);
     const end = start + Math.max(1, Math.round(total * factor));
-    const velocity =
-      note.item.dynamic === 'pp'
-        ? 50
-        : note.item.dynamic === 'p'
-          ? 68
-          : note.item.dynamic === 'ff'
-            ? 125
-            : 96;
+    const velocity = Math.round(noteVelocity(note.item) * 127);
     destination.push({ tick: start, priority: 7, bytes: [0x90 | channel, note.pitch, velocity] });
     destination.push({ tick: end, priority: 6, bytes: [0x80 | channel, note.pitch, 0] });
   }

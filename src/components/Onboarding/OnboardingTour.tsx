@@ -41,7 +41,7 @@ interface TourStep {
 }
 
 const KbdKey: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <kbd className="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 text-[11px] font-mono font-bold text-amber-950 dark:text-amber-100 bg-amber-100/70 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-800/80 rounded-md shadow-[0_1px_1px_rgba(0,0,0,0.08)] select-none">
+  <kbd className="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 text-[11px] font-mono font-bold text-teal-950 dark:text-teal-100 bg-teal-100/70 dark:bg-teal-950/60 border border-teal-300/80 dark:border-teal-800/80 rounded-md shadow-[0_1px_1px_rgba(0,0,0,0.08)] select-none">
     {children}
   </kbd>
 );
@@ -77,10 +77,10 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: 'toolbar',
     badge: 'Figuras & Alteraciones',
-    title: 'Barra de Herramientas Superior',
+    title: 'Barra flotante de escritura',
     subtitle: 'Controla el ritmo, silencios y articulaciones',
     content:
-      'En la barra superior seleccionas la duración y los modificadores de las notas. Puedes alternar figuras con un solo clic o con atajos numéricos rápidos:',
+      'En la barra flotante inferior seleccionas la duración y los modificadores de las notas. Puedes alternar figuras con un solo clic o con atajos numéricos rápidos:',
     targetSelector: '#toolbar-container',
     icon: <Sliders className="w-6 h-6" />,
     shortcuts: [
@@ -114,7 +114,7 @@ const TOUR_STEPS: TourStep[] = [
       },
       {
         label: "Botón rápido '+'",
-        text: 'Pasa el ratón por el final de cualquier compás: aparece un botón blanco con un "+" azul para añadir un compás al vuelo.',
+        text: 'Pasa el ratón por el final de cualquier compás: aparece un botón blanco con un "+" verde para añadir un compás al vuelo.',
       },
       {
         label: 'Borrado instantáneo',
@@ -129,7 +129,7 @@ const TOUR_STEPS: TourStep[] = [
     subtitle: 'Elige cómo prefieres introducir tus notas con el teclado',
     content:
       'Pautello te permite escribir a la velocidad del pensamiento. Elige el método que te resulte más natural (puedes cambiarlo cuando quieras):',
-    targetSelector: '#piano-container',
+    targetSelector: '#piano-toggle',
     icon: <Piano className="w-6 h-6" />,
   },
   {
@@ -138,8 +138,8 @@ const TOUR_STEPS: TourStep[] = [
     title: 'Panel Inspector: Tonalidad y Claves',
     subtitle: 'Configura armaduras, métricas, compases y dinámicas',
     content:
-      'En el panel lateral derecho tienes el control editorial completo de tu obra y del compás seleccionado:',
-    targetSelector: '#inspector-container',
+      'Abre Propiedades en la barra izquierda para configurar la obra o editar el compás y la nota que hayas seleccionado.',
+    targetSelector: '#properties-toggle',
     icon: <Music2 className="w-6 h-6" />,
     bullets: [
       {
@@ -166,13 +166,13 @@ const TOUR_STEPS: TourStep[] = [
     title: 'Escucha, Practica y Exporta',
     subtitle: 'Tu música lista para sonar y para el atril',
     content:
-      'Todo tu progreso se guarda automáticamente en la aplicación. Importar y exportar viven en el menú «Archivo», y la práctica y el audio en «Herramientas»:',
+      'Los cambios se guardan automáticamente. Usa la carpeta para abrir una obra, Escuchar para reproducirla y Exportar para guardar una copia.',
     targetSelector: '#navbar-menus',
     icon: <Download className="w-6 h-6" />,
     shortcuts: [
       { key: 'Espacio', desc: 'Reproducir / Pausar la partitura con cursor en tiempo real' },
       { key: 'Ctrl + Z / Y', desc: 'Deshacer y Rehacer con historial ilimitado de cambios' },
-      { key: 'M', desc: 'Modo "Toca Conmigo" (evaluación en vivo con micrófono o teclado)' },
+      { key: 'Practicar', desc: 'Evaluación en vivo con micrófono o teclado' },
     ],
     bullets: [
       {
@@ -397,7 +397,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
             pointerEvents: 'none',
             transition: 'all 500ms cubic-bezier(0.2, 0.9, 0.25, 1)',
           }}
-          className="rounded-2xl ring-4 ring-amber-500/85 shadow-[0_0_50px_rgba(245,158,11,0.45)]"
+          className="rounded-2xl ring-4 ring-teal-500/85 shadow-[0_0_50px_rgba(100,241,207,0.45)]"
         />
       )}
 
@@ -415,20 +415,20 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
           transition:
             'top 500ms cubic-bezier(0.2, 0.9, 0.25, 1), left 500ms cubic-bezier(0.2, 0.9, 0.25, 1), width 500ms cubic-bezier(0.2, 0.9, 0.25, 1)',
         }}
-        className="z-50 max-h-[88vh] overflow-y-auto bg-white dark:bg-studio-card text-slate-900 dark:text-white rounded-3xl p-6 sm:p-7 border border-amber-200/60 dark:border-amber-900/40 shadow-2xl flex flex-col justify-between"
+        className="z-50 max-h-[88vh] overflow-y-auto bg-white dark:bg-studio-card text-slate-900 dark:text-white rounded-3xl p-6 sm:p-7 border border-teal-200/60 dark:border-teal-900/40 shadow-2xl flex flex-col justify-between"
       >
-        {/* Barra de progreso superior en color ámbar */}
-        <div className="w-full bg-amber-100/60 dark:bg-amber-950/40 h-1.5 rounded-full overflow-hidden mb-4">
+        {/* Barra de progreso superior en color menta */}
+        <div className="w-full bg-teal-100/60 dark:bg-teal-950/40 h-1.5 rounded-full overflow-hidden mb-4">
           <div
             style={{ width: `${progressPercent}%` }}
-            className="h-full bg-amber-500 transition-all duration-300 ease-out"
+            className="h-full bg-teal-500 transition-all duration-300 ease-out"
           />
         </div>
 
-        {/* Cabecera: Badge ámbar, contador de paso y botón salir */}
+        {/* Cabecera: Badge menta, contador de paso y botón salir */}
         <div className="flex items-center justify-between gap-2 mb-3.5">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800/80">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border bg-teal-100 dark:bg-teal-950/70 text-teal-900 dark:text-teal-300 border-teal-200 dark:border-teal-800/80">
               {step.badge}
             </span>
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -438,7 +438,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
 
           <button
             onClick={handleSkip}
-            className="text-xs font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-colors cursor-pointer"
+            className="text-xs font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-teal-50 dark:hover:bg-teal-950/50 transition-colors cursor-pointer"
             title="Saltar tutorial (Esc)"
           >
             <span>Saltar</span>
@@ -446,9 +446,9 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
           </button>
         </div>
 
-        {/* Título e Icono principal en ámbar */}
+        {/* Título e Icono principal en menta */}
         <div className="flex items-start gap-4 mb-3">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-inner bg-amber-500/10 text-amber-600 dark:text-amber-400">
+          <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-inner bg-teal-500/10 text-teal-600 dark:text-teal-400">
             {step.icon}
           </div>
           <div>
@@ -472,15 +472,15 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
             {step.bullets.map((b, bIdx) => (
               <div
                 key={bIdx}
-                className="flex items-start gap-2.5 p-2.5 rounded-xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-100/70 dark:border-amber-900/30 text-xs"
+                className="flex items-start gap-2.5 p-2.5 rounded-xl bg-teal-50/40 dark:bg-teal-950/20 border border-teal-100/70 dark:border-teal-900/30 text-xs"
               >
-                <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
+                <div className="w-1.5 h-1.5 rounded-full bg-teal-500 mt-1.5 shrink-0" />
                 <div className="flex-1">
                   <span className="font-bold text-slate-800 dark:text-slate-200">{b.label}: </span>
                   <span className="text-slate-600 dark:text-slate-300">{b.text}</span>
                 </div>
                 {b.badge && (
-                  <span className="text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                  <span className="text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-700 dark:text-teal-300 shrink-0">
                     {b.badge}
                   </span>
                 )}
@@ -492,13 +492,13 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
         {/* Bloque de Atajos de Teclado con estilo físico <KbdKey> */}
         {step.shortcuts && (
           <div className="space-y-1.5 mb-4">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800/70 dark:text-amber-300/70 block mb-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800/70 dark:text-teal-300/70 block mb-1">
               Atajos indispensables:
             </span>
             {step.shortcuts.map((sc, sIdx) => (
               <div
                 key={sIdx}
-                className="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-amber-50/30 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-900/30 text-xs"
+                className="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-teal-50/30 dark:bg-teal-950/20 border border-teal-200/50 dark:border-teal-900/30 text-xs"
               >
                 <span className="text-slate-600 dark:text-slate-300 text-[11px] sm:text-xs">
                   {sc.desc}
@@ -518,14 +518,14 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
               onClick={() => onSelectKeyboardMode?.('piano')}
               className={`w-full flex items-start gap-3 p-3.5 rounded-2xl border text-left transition-all duration-150 cursor-pointer ${
                 keyboardMode === 'piano'
-                  ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 ring-2 ring-amber-500/30 shadow-xs'
+                  ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40 ring-2 ring-teal-500/30 shadow-xs'
                   : 'border-slate-200 dark:border-studio-line hover:border-slate-300 dark:hover:border-studio-border bg-slate-50/50 dark:bg-studio-surface/50'
               }`}
             >
               <div
                 className={`p-2 rounded-xl mt-0.5 shrink-0 ${
                   keyboardMode === 'piano'
-                    ? 'bg-amber-500 text-white shadow-xs'
+                    ? 'bg-teal-500 text-white shadow-xs'
                     : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                 }`}
               >
@@ -536,7 +536,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
                   <span className="text-xs font-bold text-slate-900 dark:text-white">
                     Modo Piano QWERTY
                   </span>
-                  <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold text-teal-800 dark:text-teal-300 bg-teal-100 dark:bg-teal-900/60 px-2 py-0.5 rounded-full">
                     Recomendado
                   </span>
                 </div>
@@ -547,7 +547,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
                 </p>
               </div>
               {keyboardMode === 'piano' && (
-                <div className="shrink-0 mt-1 text-amber-600 dark:text-amber-400">
+                <div className="shrink-0 mt-1 text-teal-600 dark:text-teal-400">
                   <Check className="w-5 h-5" />
                 </div>
               )}
@@ -559,14 +559,14 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
               onClick={() => onSelectKeyboardMode?.('notation')}
               className={`w-full flex items-start gap-3 p-3.5 rounded-2xl border text-left transition-all duration-150 cursor-pointer ${
                 keyboardMode === 'notation'
-                  ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 ring-2 ring-amber-500/30 shadow-xs'
+                  ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40 ring-2 ring-teal-500/30 shadow-xs'
                   : 'border-slate-200 dark:border-studio-line hover:border-slate-300 dark:hover:border-studio-border bg-slate-50/50 dark:bg-studio-surface/50'
               }`}
             >
               <div
                 className={`p-2 rounded-xl mt-0.5 shrink-0 ${
                   keyboardMode === 'notation'
-                    ? 'bg-amber-500 text-white shadow-xs'
+                    ? 'bg-teal-500 text-white shadow-xs'
                     : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                 }`}
               >
@@ -588,7 +588,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
                 </p>
               </div>
               {keyboardMode === 'notation' && (
-                <div className="shrink-0 mt-1 text-amber-600 dark:text-amber-400">
+                <div className="shrink-0 mt-1 text-teal-600 dark:text-teal-400">
                   <Check className="w-5 h-5" />
                 </div>
               )}
@@ -596,7 +596,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
           </div>
         )}
 
-        {/* Dots Indicadores de Progreso interactivos en ámbar */}
+        {/* Dots Indicadores de Progreso interactivos en menta */}
         <div className="flex items-center justify-center gap-1.5 my-3">
           {TOUR_STEPS.map((s, idx) => (
             <button
@@ -604,20 +604,20 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
               onClick={() => setCurrentStepIdx(idx)}
               className={`h-2 rounded-full transition-all duration-200 cursor-pointer hover:scale-110 ${
                 idx === currentStepIdx
-                  ? 'w-7 bg-amber-500'
-                  : 'w-2 bg-amber-200/80 dark:bg-amber-950/60 hover:bg-amber-300 dark:hover:bg-amber-900'
+                  ? 'w-7 bg-teal-500'
+                  : 'w-2 bg-teal-200/80 dark:bg-teal-950/60 hover:bg-teal-300 dark:hover:bg-teal-900'
               }`}
               title={`Paso ${idx + 1}: ${s.title}`}
             />
           ))}
         </div>
 
-        {/* Acciones Inferiores (Anterior / Siguiente / ¡Empezar!) en ámbar */}
-        <div className="flex items-center justify-between pt-3.5 border-t border-amber-200/70 dark:border-amber-900/40">
+        {/* Acciones Inferiores (Anterior / Siguiente / ¡Empezar!) en menta */}
+        <div className="flex items-center justify-between pt-3.5 border-t border-teal-200/70 dark:border-teal-900/40">
           <button
             onClick={handlePrev}
             disabled={isFirstStep}
-            className="flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-300 disabled:opacity-30 disabled:pointer-events-none hover:bg-amber-50/60 dark:hover:bg-amber-950/40 active:scale-95 transition-all cursor-pointer"
+            className="flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-300 disabled:opacity-30 disabled:pointer-events-none hover:bg-teal-50/60 dark:hover:bg-teal-950/40 active:scale-95 transition-all cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Anterior</span>
@@ -625,7 +625,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
 
           <button
             onClick={handleNext}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md hover:scale-105 active:scale-95 cursor-pointer bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/25"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md hover:scale-105 active:scale-95 cursor-pointer bg-teal-500 hover:bg-teal-600 text-white shadow-teal-500/25"
           >
             {isLastStep ? (
               <>

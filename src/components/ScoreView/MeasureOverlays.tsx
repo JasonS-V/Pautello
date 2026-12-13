@@ -166,7 +166,7 @@ const MeasureOverlaysComponent: React.FC<MeasureOverlaysProps> = ({
         x2={cursorX}
         y2={systemBottomY + 6}
         strokeWidth="2.5"
-        className="pointer-events-none stroke-studio-accent"
+        className="pointer-events-none stroke-studio-selectionLight no-print"
       />
     );
   };
@@ -256,14 +256,7 @@ const MeasureOverlaysComponent: React.FC<MeasureOverlaysProps> = ({
       );
     }
     return (
-      <line
-        x1={W}
-        y1={firstTop}
-        x2={W}
-        y2={lastBottom}
-        strokeWidth="1"
-        className="stroke-slate-400 dark:stroke-slate-600"
-      />
+      <line x1={W} y1={firstTop} x2={W} y2={lastBottom} strokeWidth="1" className="stroke-black" />
     );
   };
 

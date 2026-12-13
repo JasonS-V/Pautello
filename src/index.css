@@ -10,7 +10,7 @@
   /*
    * Fondo y color base ANTES de que React monte: si el body arranca oscuro y el
    * usuario trabaja en claro (o al reves) se ve un destello al abrir la app.
-   * Los valores son studio.bg (#0c0d12) y slate-100 (#f1f3f7).
+   * Los valores son studio.bg (#12171b) y slate-100 (#f1f3f7).
    */
   body {
     margin: 0;
@@ -24,13 +24,13 @@
   }
 
   .dark body {
-    background-color: #0c0d12;
+    background-color: #12171b;
     color: #f1f5f9;
   }
 
-  /* Seleccion en ambar de identidad, no en azul del navegador. */
+  /* Seleccion en verde menta de identidad, no en azul del navegador. */
   ::selection {
-    background-color: rgb(245 158 11 / 0.28);
+    background-color: rgb(16 185 141 / 0.28);
     color: inherit;
   }
 
@@ -39,7 +39,7 @@
    * necesitan declarar su propio `focus-visible`, aunque pueden reforzarlo.
    */
   :where(button, a, input, select, textarea, [tabindex], [role='button']):focus-visible {
-    outline: 2px solid rgb(245 158 11 / 0.65);
+    outline: 2px solid rgb(16 185 141 / 0.65);
     outline-offset: 2px;
   }
 }
@@ -76,13 +76,13 @@
 #score-canvas :is(.score-sheet, .score-page),
 .dark #score-canvas :is(.score-sheet, .score-page) {
   background-color: #ffffff !important;
-  color: #0f172a !important;
+  color: #000 !important;
 }
 
 #score-canvas
   :is(.score-sheet, .score-page)
   :is(.dark\:text-slate-100, .dark\:text-slate-200, .dark\:text-slate-300) {
-  color: #0f172a !important;
+  color: #000 !important;
 }
 
 #score-canvas :is(.score-sheet, .score-page) .dark\:text-slate-400 {
@@ -92,7 +92,7 @@
 #score-canvas
   :is(.score-sheet, .score-page)
   :is(.dark\:fill-slate-100, .dark\:fill-slate-200, .dark\:fill-slate-300) {
-  fill: #0f172a !important;
+  fill: #000 !important;
 }
 
 #score-canvas :is(.score-sheet, .score-page) .dark\:fill-slate-400 {
@@ -145,8 +145,8 @@ input[type='range'].studio-range {
   border-radius: 9999px;
   background: linear-gradient(
     to right,
-    #f59e0b 0%,
-    #f59e0b var(--range-progress, 50%),
+    #64f1cf 0%,
+    #64f1cf var(--range-progress, 50%),
     rgb(148 163 184 / 0.35) var(--range-progress, 50%),
     rgb(148 163 184 / 0.35) 100%
   );
@@ -157,7 +157,7 @@ input[type='range'].studio-range::-webkit-slider-thumb {
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  background: #f59e0b;
+  background: #64f1cf;
   border: 2px solid #fff;
   box-shadow: 0 1px 3px rgb(2 3 8 / 0.4);
   transition: transform 120ms ease;
@@ -170,7 +170,7 @@ input[type='range'].studio-range::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  background: #f59e0b;
+  background: #64f1cf;
   border: 2px solid #fff;
 }
 
@@ -316,8 +316,8 @@ input[type='range'].studio-range::-moz-range-thumb {
   }
 
   /* Escalado responsivo y nítido de los sistemas musicales al ancho de página */
-  .score-page svg,
-  .score-sheet svg {
+  .score-page svg.score-system,
+  .score-sheet svg.score-system {
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -325,7 +325,6 @@ input[type='range'].studio-range::-moz-range-thumb {
   }
 
   /* Evitar saltos de página dentro de un sistema */
-  .score-sheet > div,
   .system-container {
     break-inside: avoid;
     page-break-inside: avoid;

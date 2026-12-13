@@ -1,7 +1,7 @@
 {
   "name": "pautello",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.5.2",
   "packageManager": "pnpm@11.24.0",
   "type": "module",
   "description": "Pautello - Editor Profesional de Partituras y Notación Musical",
@@ -48,7 +48,7 @@
     "format:check": "prettier --check .",
     "electron:start": "electron .",
     "package:win": "pnpm build:desktop && electron-builder --win --x64",
-    "package:mac": "pnpm build:desktop && npx @electron/packager . \"Pautello\" --platform=darwin --arch=arm64,x64 --out=release --overwrite --asar --no-prune --ignore=\"^/(node_modules|src|coverage|\\.git|\\.github|partituras_reales|tasks|release)\" --app-bundle-id=com.pautello.partituras --app-category-type=public.app-category.music",
+    "package:mac": "pnpm build:desktop && npx @electron/packager . \"Pautello\" --platform=darwin --arch=arm64,x64 --icon=build/icon.icns --out=release --overwrite --asar --no-prune --ignore=\"^/(node_modules|src|coverage|\\.git|\\.github|partituras_reales|tasks|release|tmp|public|dist-installer)\" --app-bundle-id=com.pautello.partituras --app-category-type=public.app-category.music",
     "package:mac:builder": "pnpm build:desktop && electron-builder --mac"
   },
   "dependencies": {
@@ -104,6 +104,7 @@
       "package.json"
     ],
     "win": {
+      "icon": "electron/icon.ico",
       "artifactName": "Pautello-Setup-${version}.${ext}",
       "target": [
         {
@@ -115,6 +116,7 @@
       ]
     },
     "mac": {
+      "icon": "build/icon.icns",
       "category": "public.app-category.music",
       "artifactName": "Pautello-${version}-mac-${arch}.${ext}",
       "target": [
@@ -159,6 +161,9 @@
       ]
     },
     "nsis": {
+      "installerIcon": "electron/icon.ico",
+      "uninstallerIcon": "electron/icon.ico",
+      "installerHeaderIcon": "electron/icon.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,

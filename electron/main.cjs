@@ -2,6 +2,8 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron')
 const path = require('path');
 const fs = require('fs');
 
+if (process.platform === 'win32') app.setAppUserModelId('com.pautello.partituras');
+
 function createApplicationMenu() {
   const isMac = process.platform === 'darwin';
   const template = [
@@ -63,8 +65,7 @@ function createApplicationMenu() {
               type: 'info',
               title: 'Pautello Music Editor',
               message: 'Pautello - Editor Profesional de Partituras',
-              detail:
-                'Versión 1.5.0\nGrabado musical profesional, audio multitrack y composición universal.\n\nCódigo y soporte: https://github.com/JasonS-V/Pautello',
+              detail: `Versión ${app.getVersion()}\nGrabado musical profesional, audio multitrack y composición universal.\n\nCódigo y soporte: https://github.com/JasonS-V/Pautello`,
             });
           },
         },
@@ -141,7 +142,7 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 700,
     title: 'Pautello - Editor Profesional de Partituras',
-    icon: path.join(__dirname, app.isPackaged ? '../dist/icon.svg' : '../public/icon.svg'),
+    icon: path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,

@@ -51,6 +51,29 @@ const mock34Score: Score = {
 };
 
 describe('ScorePlayer Playback Scheduler', () => {
+  it('desplaza el cursor sin iniciar la reproducción y respeta el nuevo compás al reanudar', () => {
+    const player = new ScorePlayer();
+    player.setScore(mock34Score);
+    expect(player.seekMeasure(1)).toBe(1.5);
+    expect(player.getSnapshot()).toMatchObject({
+      currentMeasureIndex: 1,
+      currentBeat: 0,
+      isPlaying: false,
+    });
+    expect(player.seekMeasure(7)).toBeUndefined();
+    expect(player.getSnapshot().currentMeasureIndex).toBe(1);
+    try {
+      player.play(0);
+      player.pause();
+      player.seekMeasure(1);
+      player.play(player.getSnapshot().currentMeasureIndex);
+      expect(player.getSnapshot()).toMatchObject({ isPlaying: true, currentMeasureIndex: 1 });
+      player.seekMeasure(0);
+      expect(player.getSnapshot()).toMatchObject({ isPlaying: true, currentMeasureIndex: 0 });
+    } finally {
+      player.stop();
+    }
+  });
   it('moves the cursor through rests and beat positions on the performed timeline', () => {
     vi.useFakeTimers();
     let clock = 0;
@@ -244,7 +267,7 @@ describe('resolveStaffInstrument', () => {
 
     expect(resolveStaffInstrument(bass1)).toBe('bass');
     expect(resolveStaffInstrument(bass2)).toBe('bass');
-    expect(resolveStaffInstrument(bass3)).toBe('bass');
+    expect(resolveStaffInstrument(bass3)).toBe('cello');
     expect(resolveStaffInstrument(bassClefOnly)).toBe('bass');
   });
 
@@ -256,7 +279,7 @@ describe('resolveStaffInstrument', () => {
 
     expect(resolveStaffInstrument(harm1)).toBe('harmony');
     expect(resolveStaffInstrument(harm2)).toBe('harmony');
-    expect(resolveStaffInstrument(harm3)).toBe('harmony');
+    expect(resolveStaffInstrument(harm3)).toBe('viola');
     expect(resolveStaffInstrument(altoClefOnly)).toBe('harmony');
   });
 
@@ -269,7 +292,7 @@ describe('resolveStaffInstrument', () => {
     expect(resolveStaffInstrument(mel1)).toBe('melody');
     expect(resolveStaffInstrument(mel2)).toBe('melody');
     expect(resolveStaffInstrument(mel3)).toBe('melody');
-    expect(resolveStaffInstrument(mel4)).toBe('melody');
+    expect(resolveStaffInstrument(mel4)).toBe('violin');
   });
 
   it('falls back to default instrument or melody for generic treble staff', () => {

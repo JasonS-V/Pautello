@@ -51,9 +51,10 @@ Construida bajo una estricta filosofía de **artesanía visual**, cada elemento 
 - **Compases y Tonalidades:** 4/4, 3/4, 2/4, 6/8, 2/2 y armaduras mayores y menores con generación canónica de alteraciones en el pentagrama.
 - **Guía de Solfeo Pedagógica:** Etiquetas opcionales de lectura en solfeo (`Do`, `Re`, `Mi`, `Fa`, `Sol`, `La`, `Si`) o cifrado anglosajón (`C`, `D`, `E`...).
 
-### 2. Motor de Audio Web Audio API & Síntesis Polifónica
+### 2. Reproducción de instrumentos y mezcla
 
-- **Sintetizador Integrado:** Generación sonora armónica en tiempo real con timbres de Piano Acústico, Marimba, Cuerdas y Flauta.
+- En **Herramientas → Instrumentos y audio → Pistas**, elige un instrumento para cada pentagrama. La opción **Auto** usa el nombre del instrumento y la clave. El botón **Probar** toca un arpegio con el último instrumento seleccionado.
+- El instalador incluye 258 [grabaciones de Versilian Studios](src/audio/samples/README.md) para 15 instrumentos. El piano de cola tiene tres niveles de intensidad. Puedes tocar sin conexión y el sintetizador sirve de respaldo si una muestra no se puede leer.
 - **Metrónomo:** Pulso acentuado dinámico en el primer tiempo del compás y pulsos secundarios regulares.
 - **Cursor Sincronizado:** Línea de barrido visual que recorre y resalta las notas activas en tiempo real.
 - **Control de Tempo:** Rango dinámico de 30 a 300 BPM con modo de reproducción en bucle (_loop_).
@@ -74,7 +75,7 @@ Construida bajo una estricta filosofía de **artesanía visual**, cada elemento 
 
 - **PDF Vectorial de Alta Resolución:** Impresión y guardado optimizado para formatos de hoja A4 y Carta.
 - **MusicXML (`.musicxml` / `.xml`):** Estándar de la industria compatible con MuseScore, Sibelius, Finale, Dorico y Flat.io.
-- **Audio WAV:** Exportación estéreo sin compresión del audio generado por el sintetizador.
+- El **WAV estéreo** conserva los instrumentos, matices, volúmenes, silencios y panoramas del mezclador.
 - **MIDI (`.mid`):** Archivo binario SMF Formato 0 multicanal compatible con DAWs (Ableton Live, FL Studio, Logic Pro, Reaper).
 - **Imágenes SVG y PNG:** Para inserción de compases y fragmentos en apuntes y documentos didácticos.
 - **Copia de Seguridad JSON:** Guarda y restaura respaldos locales completos de partituras en formato JSON estructurado.

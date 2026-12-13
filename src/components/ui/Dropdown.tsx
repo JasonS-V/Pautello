@@ -90,7 +90,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
       {isOpen && (
         <div
           role="menu"
-          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full mt-2 ${widthClass} backdrop-blur-md bg-white/95 dark:bg-studio-card/95 border border-slate-200/90 dark:border-studio-line rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/5 z-dropdown p-1.5 animate-dropdown origin-top`}
+          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full mt-2 max-h-[70dvh] overflow-y-auto ${widthClass} backdrop-blur-md bg-white/95 dark:bg-studio-card/95 border border-slate-200/90 dark:border-studio-line rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/5 z-dropdown p-1.5 animate-dropdown origin-top`}
         >
           {sectionLabel && (
             <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800/60 mb-1">
@@ -111,7 +111,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
                   item.danger
                     ? 'hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400'
                     : item.active
-                      ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-pastel-amber font-semibold'
+                      ? 'bg-teal-50 dark:bg-teal-950/30 text-teal-900 dark:text-studio-accent font-semibold'
                       : 'hover:bg-slate-100/90 dark:hover:bg-studio-deep text-slate-700 dark:text-slate-200'
                 }`}
               >

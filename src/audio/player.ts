@@ -1,9 +1,11 @@
-import { Score, isPianoGrandStaff } from '../types/music';
+import { Score } from '../types/music';
 import { getMeasureItemStreamTimings, resolveMeasureCapacity } from '../utils/measureTiming';
-import { audioEngine, resolveStaffInstrument } from './synth';
+import { audioEngine } from './synth';
 import { parseChordToMidi } from '../utils/chordUtils';
 import {
   buildPlaybackPlan,
+  articulationFactor,
+  noteVelocity,
   collectPerformedNotes,
   PerformedNote,
   PlaybackPlan,
@@ -45,6 +47,7 @@ export class ScorePlayer {
   private origin = 0;
   private nextVisit = 0;
   private nextNote = 0;
+  private nextSample = 0;
   private nextChord = 0;
   private nextTick = 0;
   private loopOffset = 0;
@@ -60,11 +63,29 @@ export class ScorePlayer {
     return this.plan.diagnostics;
   }
   setScore(score: Score) {
-    if (this.state.isPlaying) this.stop();
+    if (
+      this.state.isPlaying ||
+      (this.score &&
+        (this.score.id !== score.id ||
+          this.state.currentMeasureIndex >= (score.staves[0]?.measures.length ?? 0)))
+    )
+      this.stop();
+    this.pausedVisit = null;
     this.score = score;
     this.plan = buildPlaybackPlan(score);
     this.notes = collectPerformedNotes(score, this.plan);
-    audioEngine.preloadScoreInstruments(score);
+    this.nextSample = 0;
+    this.prepareSamples(1);
+  }
+  private prepareSamples(until: number) {
+    if (!this.score) return;
+    while (
+      this.nextSample < this.notes.length &&
+      this.notes[this.nextSample].startSeconds < until
+    ) {
+      const note = this.notes[this.nextSample++];
+      audioEngine.prepareNote(this.score, note.staffIndex, note.pitch, noteVelocity(note.item));
+    }
   }
   setLoop(value: boolean) {
     this.loop = value;
@@ -104,6 +125,7 @@ export class ScorePlayer {
     this.nextVisit = visitIndex;
     this.nextNote = this.notes.findIndex((note) => note.visitIndex >= visitIndex);
     if (this.nextNote < 0) this.nextNote = this.notes.length;
+    this.nextSample = this.nextNote;
     this.nextChord = visitIndex;
     this.nextTick = visitIndex;
     this.loopOffset = 0;
@@ -121,6 +143,27 @@ export class ScorePlayer {
     this.schedule();
     this.timer = setInterval(() => this.schedule(), 25);
   }
+  /** Salta a la primera visita del compás y devuelve su posición para la pista de apoyo. */
+  seekMeasure(index: number) {
+    const visit = this.plan.visits.find((entry) => entry.measureIndex === index);
+    if (!visit) return;
+    const wasPlaying = this.state.isPlaying;
+    this.pausedVisit = null;
+    if (wasPlaying) {
+      audioEngine.stopAll();
+      this.play(index);
+    } else {
+      this.state = {
+        ...this.state,
+        currentMeasureIndex: index,
+        currentItemIndex: -1,
+        currentBeat: 0,
+      };
+      this.notify();
+    }
+    return visit.startSeconds;
+  }
+
   pause() {
     if (!this.state.isPlaying) return;
     const elapsed = audioEngine.getCurrentTime() - this.origin - this.loopOffset;
@@ -157,6 +200,7 @@ export class ScorePlayer {
     if (!this.state.isPlaying || !this.score) return;
     const now = audioEngine.getCurrentTime();
     const ahead = now + 0.12;
+    this.prepareSamples(now - this.origin - this.loopOffset + 1);
     const visits = this.plan.visits;
     const end = this.origin + this.loopOffset + this.plan.durationSeconds;
     while (
@@ -217,36 +261,13 @@ export class ScorePlayer {
         note.itemIndex < this.startItem
       )
         continue;
-      const item = note.item;
-      const total = note.endSeconds - note.startSeconds;
-      const factor =
-        item.articulation === 'staccato'
-          ? 0.45
-          : item.articulation === 'fermata'
-            ? 1.8
-            : item.articulation === 'tenuto'
-              ? 1
-              : 0.96;
-      const velocities: Record<string, number> = {
-        ppp: 0.25,
-        pp: 0.4,
-        p: 0.55,
-        mp: 0.7,
-        mf: 0.82,
-        f: 0.95,
-        ff: 1,
-        fff: 1,
-      };
-      let velocity = item.dynamic ? (velocities[item.dynamic] ?? 0.8) : 0.8;
-      if (item.articulation === 'accent') velocity = Math.min(1, velocity * 1.25);
-      const staff = this.score.staves[note.staffIndex];
-      audioEngine.playMidi(
+      audioEngine.playStaffMidi(
+        this.score,
+        note.staffIndex,
         note.pitch,
-        total * factor,
-        velocity,
-        this.origin + this.loopOffset + note.startSeconds,
-        resolveStaffInstrument(staff, isPianoGrandStaff(this.score), audioEngine.instrument),
-        note.staffIndex
+        (note.endSeconds - note.startSeconds) * articulationFactor(note.item),
+        noteVelocity(note.item),
+        this.origin + this.loopOffset + note.startSeconds
       );
     }
     if (this.comping) this.scheduleChords(ahead);
@@ -265,7 +286,7 @@ export class ScorePlayer {
     if (this.nextVisit === visits.length && this.nextNote === this.notes.length && now >= end) {
       if (this.loop && this.plan.durationSeconds > 0) {
         this.loopOffset += this.plan.durationSeconds;
-        this.nextVisit = this.nextChord = this.nextTick = this.nextNote = 0;
+        this.nextVisit = this.nextChord = this.nextTick = this.nextNote = this.nextSample = 0;
       } else if (this.cursor.length === 0) {
         this.stopTimer();
         this.state = {

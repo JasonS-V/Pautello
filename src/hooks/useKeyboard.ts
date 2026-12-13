@@ -103,7 +103,7 @@ export function useKeyboard({
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignore if typing inside an input, textarea or contenteditable
       const target = e.target as HTMLElement;
-      if (isTypingTarget(target)) return;
+      if (isTypingTarget(target) || target.closest?.('[role="dialog"], [role="menu"]')) return;
 
       // Undo / Redo
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
@@ -227,7 +227,7 @@ export function useKeyboard({
         '5': '16',
         '6': '32',
       };
-      if (durationMap[e.key]) {
+      if (durationMap[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         onSelectDuration(durationMap[e.key]);
         return;

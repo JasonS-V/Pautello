@@ -66,16 +66,16 @@ const PANEL =
 const LABEL =
   'block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1';
 const INPUT =
-  'w-full rounded-md border border-slate-200/80 dark:border-studio-border bg-white dark:bg-studio-surface px-2 py-1.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500';
+  'w-full rounded-md border border-slate-200/80 dark:border-studio-border bg-white dark:bg-studio-surface px-2 py-1.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500';
 const ICON_BTN =
-  'inline-flex items-center justify-center rounded-md border border-slate-200/80 dark:border-studio-border bg-white dark:bg-studio-surface p-1.5 text-slate-500 dark:text-slate-300 transition-colors hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-studio-hover disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-1 focus:ring-amber-500';
+  'inline-flex items-center justify-center rounded-md border border-slate-200/80 dark:border-studio-border bg-white dark:bg-studio-surface p-1.5 text-slate-500 dark:text-slate-300 transition-colors hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-studio-hover disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-1 focus:ring-teal-500';
 
 const SectionTitle: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> = ({
   icon,
   children,
 }) => (
   <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-    <span className="text-indigo-500 dark:text-indigo-400">{icon}</span>
+    <span className="text-teal-500 dark:text-teal-400">{icon}</span>
     {children}
   </h3>
 );
@@ -185,7 +185,7 @@ export const ScoreMetadataTab: React.FC<ScoreMetadataTabProps> = ({
                 type="checkbox"
                 checked={transposeNotes}
                 onChange={(e) => setTransposeNotes(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300 dark:border-studio-border accent-indigo-500"
+                className="h-3.5 w-3.5 rounded border-slate-300 dark:border-studio-border accent-teal-500"
               />
               Transponer notas al cambiar la armadura
             </label>
@@ -211,7 +211,7 @@ export const ScoreMetadataTab: React.FC<ScoreMetadataTabProps> = ({
                 key={staff.id}
                 className={`rounded-md border p-2 transition-colors ${
                   isSelected
-                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10'
+                    ? 'border-teal-500 bg-teal-50 dark:bg-teal-500/10'
                     : 'border-slate-200/80 dark:border-studio-border bg-white dark:bg-studio-surface'
                 }`}
               >
@@ -221,9 +221,9 @@ export const ScoreMetadataTab: React.FC<ScoreMetadataTabProps> = ({
                     onClick={() => onSelectStaff?.(idx)}
                     aria-pressed={isSelected}
                     aria-label={`Seleccionar pentagrama ${idx + 1}`}
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded text-[11px] font-bold focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded text-[11px] font-bold focus:outline-none focus:ring-1 focus:ring-teal-500 ${
                       isSelected
-                        ? 'bg-indigo-500 text-white'
+                        ? 'bg-teal-500 text-white'
                         : 'bg-slate-200 dark:bg-studio-elevated text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -316,7 +316,7 @@ export const ScoreMetadataTab: React.FC<ScoreMetadataTabProps> = ({
               onClick={handleAddStaff}
               aria-label="Agregar pentagrama"
               title="Agregar pentagrama"
-              className="inline-flex shrink-0 items-center justify-center rounded-md bg-indigo-600 p-1.5 text-white transition-colors hover:bg-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+              className="inline-flex shrink-0 items-center justify-center rounded-md bg-teal-600 p-1.5 text-white transition-colors hover:bg-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-400"
             >
               <Plus size={16} />
             </button>
@@ -329,7 +329,7 @@ export const ScoreMetadataTab: React.FC<ScoreMetadataTabProps> = ({
               type="checkbox"
               checked={isGrandStaff}
               onChange={onToggleGrandStaff}
-              className="h-3.5 w-3.5 rounded border-slate-300 dark:border-studio-border accent-indigo-500"
+              className="h-3.5 w-3.5 rounded border-slate-300 dark:border-studio-border accent-teal-500"
             />
             Sistema de piano (llave)
           </label>
@@ -353,9 +353,9 @@ export const ScoreMetadataTab: React.FC<ScoreMetadataTabProps> = ({
                 type="button"
                 onClick={() => onSelectViewMode(mode)}
                 aria-pressed={viewMode === mode}
-                className={`flex-1 rounded px-2 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
+                className={`flex-1 rounded px-2 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-1 focus:ring-teal-500 ${
                   viewMode === mode
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-teal-600 text-white'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-studio-hover'
                 }`}
               >
@@ -404,7 +404,7 @@ export const ScoreMetadataTab: React.FC<ScoreMetadataTabProps> = ({
               type="button"
               onClick={handleTranspose}
               disabled={semitones === 0}
-              className="shrink-0 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+              className="shrink-0 rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-teal-500 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus:ring-1 focus:ring-teal-400"
             >
               Aplicar
             </button>

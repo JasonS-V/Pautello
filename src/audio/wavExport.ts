@@ -1,7 +1,14 @@
 import { Score, isPianoGrandStaff } from '../types/music';
-import { InstrumentType, resolveStaffInstrument } from './synth';
-import { midiToFrequency } from '../constants/pitches';
-import { buildPlaybackPlan, collectPerformedNotes } from './playbackPlan';
+import { createStaffNodes, updateStaffNodes, type StaffChannelState } from './synth';
+import { resolveStaffInstrument, type InstrumentType } from './instruments';
+import { loadSample } from './soundfontLoader';
+import { createMasterGain, scheduleNote } from './voices';
+import {
+  buildPlaybackPlan,
+  collectPerformedNotes,
+  articulationFactor,
+  noteVelocity,
+} from './playbackPlan';
 
 /**
  * Encodes audio channel data (Float32Array) to a 16-bit PCM RIFF WAVE Uint8Array
@@ -66,134 +73,14 @@ export function calculateScoreDuration(score: Score): number {
 }
 
 /**
- * Synthesizes a note inside an OfflineAudioContext matching the synthesizer timbres
- */
-function scheduleOfflineNote(
-  ctx: OfflineAudioContext,
-  destination: AudioNode,
-  frequency: number,
-  startTime: number,
-  durationSeconds: number,
-  instrument: InstrumentType,
-  velocity: number = 0.85
-) {
-  const duration = Math.max(0.1, durationSeconds);
-  const vel = Math.max(0.1, Math.min(1.0, velocity));
-
-  const voiceGain = ctx.createGain();
-  voiceGain.connect(destination);
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(Math.min(frequency * 6, 12000), startTime);
-  filter.connect(voiceGain);
-
-  const osc1 = ctx.createOscillator();
-  const osc2 = ctx.createOscillator();
-  const osc3 = ctx.createOscillator();
-
-  osc1.frequency.setValueAtTime(frequency, startTime);
-  osc2.frequency.setValueAtTime(frequency * 2, startTime);
-  osc3.frequency.setValueAtTime(frequency * 3, startTime);
-
-  const oscGain1 = ctx.createGain();
-  const oscGain2 = ctx.createGain();
-  const oscGain3 = ctx.createGain();
-
-  if (instrument === 'piano') {
-    osc1.type = 'triangle';
-    osc2.type = 'sine';
-    osc3.type = 'sine';
-    oscGain1.gain.setValueAtTime(0.7, startTime);
-    oscGain2.gain.setValueAtTime(0.2, startTime);
-    oscGain3.gain.setValueAtTime(0.08, startTime);
-
-    voiceGain.gain.setValueAtTime(0.0001, startTime);
-    voiceGain.gain.exponentialRampToValueAtTime(vel * 0.9, startTime + 0.008);
-    voiceGain.gain.exponentialRampToValueAtTime(vel * 0.4, startTime + 0.15);
-    voiceGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.3);
-  } else if (instrument === 'bass') {
-    osc1.frequency.setValueAtTime(frequency / 2, startTime);
-    osc1.type = 'sine';
-    osc2.frequency.setValueAtTime(frequency, startTime);
-    osc2.type = 'triangle';
-    osc3.frequency.setValueAtTime(frequency * 2, startTime);
-    osc3.type = 'sine';
-    oscGain1.gain.setValueAtTime(0.75, startTime);
-    oscGain2.gain.setValueAtTime(0.35, startTime);
-    oscGain3.gain.setValueAtTime(0.12, startTime);
-
-    filter.frequency.setValueAtTime(Math.min(frequency * 3.5, 3200), startTime);
-    voiceGain.gain.setValueAtTime(0.0001, startTime);
-    voiceGain.gain.exponentialRampToValueAtTime(vel * 1.0, startTime + 0.005);
-    voiceGain.gain.exponentialRampToValueAtTime(vel * 0.65, startTime + 0.09);
-    voiceGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.2);
-  } else if (instrument === 'harmony' || instrument === 'strings') {
-    osc1.type = 'sawtooth';
-    osc2.type = 'sawtooth';
-    osc3.type = 'sine';
-    osc1.detune.setValueAtTime(-5, startTime);
-    osc2.detune.setValueAtTime(5, startTime);
-    oscGain1.gain.setValueAtTime(0.4, startTime);
-    oscGain2.gain.setValueAtTime(0.4, startTime);
-    oscGain3.gain.setValueAtTime(0.2, startTime);
-
-    voiceGain.gain.setValueAtTime(0.0001, startTime);
-    voiceGain.gain.linearRampToValueAtTime(vel * 0.85, startTime + 0.07);
-    voiceGain.gain.setValueAtTime(vel * 0.75, startTime + duration);
-    voiceGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.25);
-  } else if (instrument === 'marimba') {
-    osc1.type = 'sine';
-    osc2.type = 'sine';
-    osc3.type = 'triangle';
-    oscGain1.gain.setValueAtTime(0.8, startTime);
-    oscGain2.gain.setValueAtTime(0.3, startTime);
-    oscGain3.gain.setValueAtTime(0.05, startTime);
-
-    voiceGain.gain.setValueAtTime(0.0001, startTime);
-    voiceGain.gain.exponentialRampToValueAtTime(vel, startTime + 0.004);
-    voiceGain.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.min(duration, 0.4));
-  } else {
-    // Melodía / Flute
-    osc1.type = 'sine';
-    osc2.type = 'sine';
-    osc3.type = 'triangle';
-    oscGain1.gain.setValueAtTime(0.82, startTime);
-    oscGain2.gain.setValueAtTime(0.12, startTime);
-    oscGain3.gain.setValueAtTime(0.06, startTime);
-
-    voiceGain.gain.setValueAtTime(0.0001, startTime);
-    voiceGain.gain.linearRampToValueAtTime(vel * 0.85, startTime + 0.025);
-    voiceGain.gain.setValueAtTime(vel * 0.75, startTime + duration);
-    voiceGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.12);
-  }
-
-  osc1.connect(oscGain1);
-  osc2.connect(oscGain2);
-  osc3.connect(oscGain3);
-
-  oscGain1.connect(filter);
-  oscGain2.connect(filter);
-  oscGain3.connect(filter);
-
-  const stopTime = startTime + duration + 0.4;
-  osc1.start(startTime);
-  osc2.start(startTime);
-  osc3.start(startTime);
-
-  osc1.stop(stopTime);
-  osc2.stop(stopTime);
-  osc3.stop(stopTime);
-}
-
-/**
  * Renders an entire Score into a downloadable WAV Blob using OfflineAudioContext
  */
 export async function renderScoreToWav(
   score: Score,
   instrument: InstrumentType = 'piano',
   volume: number = 0.8,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  channels: Record<number, StaffChannelState> = {}
 ): Promise<Blob> {
   if (signal?.aborted) throw new DOMException('Exportación cancelada', 'AbortError');
   const sampleRate = 44100;
@@ -201,14 +88,7 @@ export async function renderScoreToWav(
   if (plan.diagnostics.length) throw new Error(plan.diagnostics.join('; '));
   const notes = collectPerformedNotes(score, plan);
   const soundEnd = notes.reduce((latest, note) => {
-    const factor =
-      note.item.articulation === 'staccato'
-        ? 0.45
-        : note.item.articulation === 'fermata'
-          ? 1.8
-          : note.item.articulation === 'tenuto'
-            ? 1
-            : 0.96;
+    const factor = articulationFactor(note.item);
     return Math.max(
       latest,
       note.startSeconds + (note.endSeconds - note.startSeconds) * factor + 0.5
@@ -236,46 +116,35 @@ export async function renderScoreToWav(
   if (signal?.aborted) throw new DOMException('Exportación cancelada', 'AbortError');
   const offlineCtx = new OfflineCtxClass(2, totalSamples, sampleRate);
 
-  const masterGain = offlineCtx.createGain();
-  masterGain.gain.setValueAtTime(Math.max(0.1, Math.min(1.0, volume)), 0);
-  masterGain.connect(offlineCtx.destination);
-
+  const masterGain = createMasterGain(offlineCtx, volume);
   const isGrand = isPianoGrandStaff(score);
+  const anySolo = Object.values(channels).some((channel) => channel.solo);
+  const tracks = score.staves.map((staff, index) => {
+    const ch = channels[index] ?? { volume: 1, pan: 0, mute: false, solo: false };
+    const nodes = createStaffNodes(offlineCtx, masterGain);
+    updateStaffNodes(nodes, ch, anySolo);
+    return {
+      output: nodes.gainNode,
+      instrument: ch.instrument ?? resolveStaffInstrument(staff, isGrand, instrument),
+    };
+  });
+
   for (const note of notes) {
     if (signal?.aborted) throw new DOMException('Exportación cancelada', 'AbortError');
-    const staffInstrument = resolveStaffInstrument(
-      score.staves[note.staffIndex],
-      isGrand,
-      instrument
-    );
-    const item = note.item;
-    const totalSec = note.endSeconds - note.startSeconds;
-    const dynamicVelocities: Record<string, number> = {
-      pp: 0.4,
-      p: 0.55,
-      mp: 0.7,
-      mf: 0.82,
-      f: 0.95,
-      ff: 1,
-    };
-    let vel = item.dynamic ? dynamicVelocities[item.dynamic] || 0.85 : 0.85;
-    if (item.articulation === 'accent') vel = Math.min(1, vel * 1.25);
-    const factor =
-      item.articulation === 'staccato'
-        ? 0.45
-        : item.articulation === 'fermata'
-          ? 1.8
-          : item.articulation === 'tenuto'
-            ? 1
-            : 0.96;
-    scheduleOfflineNote(
+    const track = tracks[note.staffIndex];
+    if (track.output.gain.value === 0) continue;
+    const velocity = noteVelocity(note.item);
+    const sample = await loadSample(offlineCtx, track.instrument, note.pitch, velocity);
+    if (signal?.aborted) throw new DOMException('Exportación cancelada', 'AbortError');
+    scheduleNote(
       offlineCtx,
-      masterGain,
-      midiToFrequency(note.pitch),
+      track.output,
+      sample,
+      track.instrument,
+      note.pitch,
       note.startSeconds + 0.05,
-      totalSec * factor,
-      staffInstrument,
-      vel
+      (note.endSeconds - note.startSeconds) * articulationFactor(note.item),
+      velocity
     );
   }
 

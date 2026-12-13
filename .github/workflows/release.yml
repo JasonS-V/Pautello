@@ -41,15 +41,11 @@ jobs:
 
       - name: Empaquetar Electron (macOS)
         if: matrix.target == 'mac'
-        run: pnpm electron-builder --mac
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm electron-builder --mac --publish never
 
       - name: Empaquetar Electron (Windows)
         if: matrix.target == 'win'
-        run: pnpm electron-builder --win --x64
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm electron-builder --win --x64 --publish never
 
       - name: Subir artefactos
         uses: actions/upload-artifact@v4

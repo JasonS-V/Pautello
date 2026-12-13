@@ -109,10 +109,10 @@ export const PracticeResultModal: React.FC<PracticeResultModalProps> = ({
         </div>
 
         <div className="mt-3 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-          <Flame className="w-4 h-4 text-amber-500" />
+          <Flame className="w-4 h-4 text-teal-500" />
           <span>
             Racha máxima:{' '}
-            <strong className="text-amber-600 dark:text-amber-400">{streak} notas</strong> seguidas
+            <strong className="text-teal-600 dark:text-teal-400">{streak} notas</strong> seguidas
           </span>
         </div>
       </div>
@@ -125,12 +125,12 @@ export const PracticeResultModal: React.FC<PracticeResultModalProps> = ({
             aria-label={`Logro ${b.label}: ${b.active ? 'Conseguido' : 'Pendiente'}`}
             className={`flex flex-col items-center text-center p-2.5 rounded-xl border transition-all ${
               b.active
-                ? 'bg-amber-500/10 dark:bg-amber-950/30 border-amber-400/50 text-amber-700 dark:text-amber-300 shadow-xs'
+                ? 'bg-teal-500/10 dark:bg-teal-950/30 border-teal-400/50 text-teal-700 dark:text-teal-300 shadow-xs'
                 : 'bg-slate-50 dark:bg-studio-surface border-slate-200 dark:border-studio-line text-slate-400 opacity-60'
             }`}
           >
             <div
-              className={`p-1.5 rounded-lg mb-1 ${b.active ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400' : 'text-slate-400'}`}
+              className={`p-1.5 rounded-lg mb-1 ${b.active ? 'bg-teal-500/20 text-teal-600 dark:text-teal-400' : 'text-slate-400'}`}
             >
               {b.icon}
             </div>

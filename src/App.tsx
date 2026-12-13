@@ -2,9 +2,10 @@ import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } fro
 import { useScore } from './hooks/useScore';
 import { useAudio } from './hooks/useAudio';
 import { useKeyboard } from './hooks/useKeyboard';
-import { Sidebar } from './components/Sidebar/Sidebar';
+import { Sidebar, Preferences } from './components/Sidebar/Sidebar';
 import { Navbar } from './components/Navbar/Navbar';
-import { StatusBar } from './components/Cards/StatusBar';
+import { Transport } from './components/Navbar/Transport';
+import { ModalBase } from './components/ui/ModalBase';
 import {
   FilePlus,
   BookOpen,
@@ -124,6 +125,8 @@ type AppModal =
   | 'mixer'
   | 'tuner'
   | 'playalong'
+  | 'properties'
+  | 'settings'
   | 'omr-review';
 
 export default function App() {
@@ -253,6 +256,7 @@ export default function App() {
     instrument,
     volume,
     togglePlay,
+    seekMeasure,
     stop,
     toggleLoop,
     toggleMetronome,
@@ -270,16 +274,18 @@ export default function App() {
   );
   const [pianoBaseOctave, setPianoBaseOctave] = useState<number>(4);
   const [isOctaveLockEnabled, setIsOctaveLockEnabled] = useState<boolean>(true);
-  const [showNoteNames, setShowNoteNames] = useState<boolean>(true);
+  const [showNoteNames, setShowNoteNames] = useState(false);
   const [showTablature, setShowTablature] = useState<boolean>(false);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
-  // Bajo lg el Inspector funciona como cajón en superposición (overlay) y no
-  // comprime el lienzo, así que basta con arrancar cerrado en pantallas
-  // estrechas; no hace falta observar el ancho tras el montaje.
-  const [isInspectorCollapsed, setIsInspectorCollapsed] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.innerWidth < 1024
+  const [isPianoCollapsed, setIsPianoCollapsed] = useState(
+    () => window.innerHeight < 660 || window.innerWidth < 701
   );
-  const [isPianoCollapsed, setIsPianoCollapsed] = useState<boolean>(false);
+  const [writing, setWriting] = useState(true);
+  const [editingLyrics, setEditingLyrics] = useState(false);
+  const [zoom, setZoom] = useState(100);
+  const selectedItem = score.staves[selectedStaffIdx]?.measures[selectedMeasureIdx]?.items.find(
+    (item) => item.id === selectedItemId
+  );
+  const togglePiano = () => setIsPianoCollapsed((prev) => !prev);
 
   // Gestor de modales exclusivo: `activeModal` a lo sumo contiene uno.
   // El tour de bienvenida bloquea las aperturas mientras está activo.
@@ -327,14 +333,14 @@ export default function App() {
   const midiFlash = useTimeout();
 
   const { isConnected: isMidiConnected, connectedDevices } = useMidiInput({
-    onNoteOn: (midi) => {
+    onNoteOn: (midi, velocity) => {
       setActiveMidiPitch(midi);
       if (isPracticeActive) {
         checkPlayedMidi(midi);
       } else {
         const pitch = midiToPitch(midi);
         // insertNoteAt ya emite la nota al insertarla: no duplicar el sonido aquí.
-        insertNoteAt(selectedMeasureIdx, pitch, undefined, undefined, true);
+        insertNoteAt(selectedMeasureIdx, pitch, undefined, undefined, true, velocity / 127);
       }
       midiFlash.schedule(() => setActiveMidiPitch(null), 250);
     },
@@ -370,13 +376,12 @@ export default function App() {
       setActiveMidiPitch(midi);
       midiFlash.schedule(() => setActiveMidiPitch(null), 250);
       if (isPracticeActive) {
-        audioEngine.playMidi(midi, 0.4, 0.85);
-        checkPlayedMidi(midi);
+        if (!checkPlayedMidi(midi)) audioEngine.playStaffMidi(score, 0, midi, 0.4, 0.85);
       } else {
         insertNoteAt(selectedMeasureIdx, pitch, undefined, undefined, true);
       }
     },
-    [isPracticeActive, checkPlayedMidi, insertNoteAt, selectedMeasureIdx, midiFlash]
+    [isPracticeActive, checkPlayedMidi, insertNoteAt, selectedMeasureIdx, midiFlash, score]
   );
 
   const handleAddPitchDirectToChord = useCallback(
@@ -419,7 +424,14 @@ export default function App() {
     },
   });
 
+  const endPractice = useCallback(() => {
+    stopMicPractice();
+    stopPractice();
+    resetPractice();
+  }, [stopMicPractice, stopPractice, resetPractice]);
+
   const handleTogglePlay = () => {
+    if (isPracticeActive) endPractice();
     togglePlay();
     if (isPlayAlongLoaded) {
       if (playbackState.isPlaying) {
@@ -430,14 +442,38 @@ export default function App() {
     }
   };
 
-  // Memorizado: entra en las dependencias del useMemo de `toolsItems` y sin esto
-  // el menú de Herramientas se reconstruye en cada render.
   const handleStop = useCallback(() => {
     stop();
     if (isPlayAlongLoaded) {
       stopPlayAlong();
     }
   }, [stop, isPlayAlongLoaded, stopPlayAlong]);
+
+  const togglePractice = useCallback(() => {
+    if (isPracticeActive) {
+      endPractice();
+    } else {
+      handleStop();
+      startPractice();
+      startMicPractice().catch(() => {});
+    }
+  }, [isPracticeActive, endPractice, handleStop, startPractice, startMicPractice]);
+
+  const chooseTool = (write: boolean) => {
+    if (isPracticeActive) endPractice();
+    if (playbackState.isPlaying || playbackState.isPaused) handleStop();
+    setWriting(write);
+  };
+
+  const goToMeasure = (index: number) => {
+    if (isPracticeActive) endPractice();
+    const seconds = seekMeasure(index);
+    if (seconds !== undefined && isPlayAlongLoaded) seekPlayAlong(seconds);
+    selectMeasure(index, false, selectedStaffIdx);
+    document
+      .querySelector('#score-canvas [data-measure-idx="' + index + '"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
 
   // Recuerda el último volumen audible para que el botón de mute lo restaure
   const lastAudibleVolumeRef = useRef<number>(0.8);
@@ -510,28 +546,6 @@ export default function App() {
     return null;
   }, [playbackState, score]);
 
-  // Total notes count
-  const totalNotes = useMemo(() => {
-    const staff = score.staves[0];
-    if (!staff) return 0;
-    return staff.measures.reduce(
-      (acc, m) => acc + m.items.filter((it) => it.type === 'note').length,
-      0
-    );
-  }, [score]);
-
-  // Estimated duration in M:SS
-  const estimatedDuration = useMemo(() => {
-    const staff = score.staves[0];
-    if (!staff || score.tempo <= 0) return '0:00';
-    const measureCount = staff.measures.length;
-    const secondsPerMeasure = (score.timeSignature.beats * 60) / score.tempo;
-    const totalSeconds = Math.round(measureCount * secondsPerMeasure);
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  }, [score]);
-
   // Texto que se anuncia al cambiar la selección. El pentagrama es puramente
   // visual: sin este anuncio, quien navega con el teclado y un lector de
   // pantalla mueve el resaltado sin recibir ninguna confirmación de dónde está.
@@ -548,10 +562,7 @@ export default function App() {
     }
 
     const measureNumber = selectedMeasureIdx + 1;
-    const item = selectedItemId
-      ? score.staves[0]?.measures[selectedMeasureIdx]?.items.find((it) => it.id === selectedItemId)
-      : null;
-
+    const item = selectedItem;
     if (!item) return `Compás ${measureNumber} de ${total}.`;
 
     const durationName = DURATION_SPANISH_NAMES[item.duration].toLowerCase();
@@ -563,7 +574,16 @@ export default function App() {
       .map((pitch) => formatPitchName(pitch, namingConvention))
       .join(', ');
     return `Compás ${measureNumber}: ${names}, ${durationName}.`;
-  }, [score, selectedItemId, selectedMeasureIdx, measureRange, namingConvention]);
+  }, [score, selectedItem, selectedMeasureIdx, measureRange, namingConvention]);
+
+  const changeDuration = (duration: typeof activeDuration) => {
+    if (!writing && selectedItem) {
+      changeSelectedDuration(duration);
+      return;
+    }
+    setActiveDuration(duration);
+    setIsRestMode(false);
+  };
 
   // Keyboard shortcut handlers
   useKeyboard({
@@ -577,16 +597,15 @@ export default function App() {
     onAddMeasure: () => addMeasure(selectedMeasureIdx),
     onExtendMeasureRange: extendMeasureRange,
     onTransposeSelected: transposeSelected,
-    onSelectDuration: (dur) => {
-      setActiveDuration(dur);
-    },
+    onSelectDuration: changeDuration,
     onInsertNoteStep: (step: Step) => {
       const pitch: Pitch = {
         step,
         octave: pianoBaseOctave,
         accidental: activeAccidental,
       };
-      insertNoteAt(selectedMeasureIdx, pitch, undefined, undefined, true);
+      if (isPracticeActive) checkPlayedMidi(pitchToMidi(pitch));
+      else insertNoteAt(selectedMeasureIdx, pitch, undefined, undefined, true);
     },
     onAddPitchToChord: (step: Step) => {
       const pitch: Pitch = {
@@ -636,7 +655,7 @@ export default function App() {
         id: 'new',
         label: 'Nueva Partitura en Blanco',
         description: 'Limpiar lienzo actual',
-        icon: <FilePlus className="w-4 h-4 text-amber-500" />,
+        icon: <FilePlus className="w-4 h-4 text-studio-selection dark:text-studio-accent" />,
         onSelect: () => {
           if (window.confirm('¿Deseas reiniciar la partitura con un lienzo en blanco?')) {
             clearScore();
@@ -647,21 +666,21 @@ export default function App() {
         id: 'templates',
         label: 'Obras y Plantillas...',
         description: 'Obras maestras y ejercicios',
-        icon: <BookOpen className="w-4 h-4 text-purple-500" />,
+        icon: <BookOpen className="w-4 h-4 text-studio-selection dark:text-studio-accent" />,
         onSelect: () => openModal('templates'),
       },
       {
         id: 'import',
         label: 'Importar...',
         description: 'MusicXML, MIDI, JSON, PDF',
-        icon: <Upload className="w-4 h-4 text-blue-500" />,
+        icon: <Upload className="w-4 h-4 text-studio-selection dark:text-studio-accent" />,
         onSelect: () => openModal('import'),
       },
       {
         id: 'export',
         label: 'Exportar...',
         description: 'PDF, MIDI, WAV, MusicXML',
-        icon: <Download className="w-4 h-4 text-emerald-500" />,
+        icon: <Download className="w-4 h-4 text-studio-selection dark:text-studio-accent" />,
         onSelect: () => openModal('export'),
       },
     ],
@@ -674,14 +693,14 @@ export default function App() {
         id: 'tuner',
         label: 'Afinador en Vivo',
         description: 'Detección por micrófono',
-        icon: <Mic className="w-4 h-4 text-lime-600 dark:text-pastel-lime" />,
+        icon: <Mic className="w-4 h-4 text-studio-selection dark:text-studio-accent" />,
         onSelect: () => openModal('tuner'),
       },
       {
         id: 'playalong',
         label: 'Play-Along Multimedia',
         description: 'Pista de audio MP3',
-        icon: <Headphones className="w-4 h-4 text-purple-500 dark:text-pastel-purple" />,
+        icon: <Headphones className="w-4 h-4 text-studio-selection dark:text-studio-accent" />,
         onSelect: () => openModal('playalong'),
       },
       {
@@ -689,23 +708,14 @@ export default function App() {
         label: isPracticeActive ? 'Detener Práctica' : 'Modo Práctica ("Toca conmigo")',
         description: 'Espera a que toques cada nota',
         active: isPracticeActive,
-        icon: <Target className="w-4 h-4 text-lime-500" />,
-        onSelect: () => {
-          if (isPracticeActive) {
-            stopMicPractice();
-            stopPractice();
-          } else {
-            handleStop();
-            startPractice();
-            startMicPractice().catch(() => {});
-          }
-        },
+        icon: <Target className="w-4 h-4 text-studio-selection dark:text-studio-accent" />,
+        onSelect: togglePractice,
       },
       {
         id: 'mixer',
-        label: 'Sintetizador & Audio',
-        description: 'Efectos, volumen y tempo',
-        icon: <Sliders className="w-4 h-4 text-purple-500" />,
+        label: 'Instrumentos y audio',
+        description: 'Sonido por pista, volumen y tempo',
+        icon: <Sliders className="w-4 h-4 text-studio-selection dark:text-studio-accent" />,
         onSelect: () => openModal('mixer'),
       },
       {
@@ -713,332 +723,370 @@ export default function App() {
         label: 'Atajos de Teclado',
         description: 'Ver combinaciones rápidas (?)',
         shortcut: '?',
-        icon: <HelpCircle className="w-4 h-4 text-slate-400" />,
+        icon: <HelpCircle className="w-4 h-4 text-studio-selection dark:text-studio-accent" />,
         onSelect: () => openModal('shortcuts'),
       },
       {
         id: 'tutorial',
         label: 'Tutorial de Bienvenida',
         description: 'Guía interactiva inicial',
-        icon: <GraduationCap className="w-4 h-4 text-amber-500" />,
+        icon: <GraduationCap className="w-4 h-4 text-studio-selection dark:text-studio-accent" />,
         onSelect: () => setIsTutorialOpen(true),
       },
     ],
-    [
-      isPracticeActive,
-      stopMicPractice,
-      stopPractice,
-      handleStop,
-      startPractice,
-      startMicPractice,
-      openModal,
-    ]
+    [isPracticeActive, togglePractice, openModal]
   );
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden print:h-auto print:overflow-visible print:block print:w-full print:max-w-full bg-slate-100 dark:bg-studio-bg text-slate-900 dark:text-slate-100 font-sans transition-colors">
-      {/* 1. Left Sidebar Navigation (Matching reference design with full light/dark support) */}
-      <Sidebar
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        namingConvention={namingConvention}
-        onToggleNamingConvention={toggleNamingConvention}
-        showNoteNames={showNoteNames}
-        onToggleShowNoteNames={() => setShowNoteNames((prev) => !prev)}
-        showTablature={showTablature}
-        onToggleTablature={() => setShowTablature((prev) => !prev)}
-        isPianoCollapsed={isPianoCollapsed}
-        onTogglePiano={() => setIsPianoCollapsed((prev) => !prev)}
-        onOpenTemplates={() => openModal('templates')}
-        onOpenDonate={() => openModal('donate')}
-        onOpenTutorial={() => setIsTutorialOpen(true)}
-        onOpenShortcuts={() => openModal('shortcuts')}
-        isOpenMobile={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
-      />
-
-      {/* 2. Main Central Studio Deck */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto print:overflow-visible print:block print:w-full print:max-w-full print:h-auto bg-slate-50 dark:bg-studio-bg transition-all duration-300 ease-in-out">
-        {/* Top Navbar / Greeting Header */}
-        <Navbar
-          score={score}
-          onUpdateTitle={updateTitle}
-          onUpdateComposer={updateComposer}
-          onUpdateTempo={updateTempo}
-          isPlaying={playbackState.isPlaying}
-          onTogglePlay={handleTogglePlay}
-          onStop={handleStop}
-          isLooping={isLooping}
-          onToggleLoop={toggleLoop}
-          metronomeEnabled={metronomeEnabled}
-          onToggleMetronome={toggleMetronome}
-          volume={volume}
-          onSetVolume={setVolume}
-          onToggleMute={handleToggleMute}
-          onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
-          isMidiConnected={isMidiConnected}
-          connectedDevices={connectedDevices}
-          isPracticeMode={isPracticeActive}
-          practiceAccuracy={practiceAccuracy}
-          practiceStreak={practiceStreak}
-          onTogglePractice={() => {
-            if (isPracticeActive) {
-              stopMicPractice();
-              stopPractice();
-            } else {
-              handleStop();
-              startPractice();
-              startMicPractice().catch(() => {});
-            }
-          }}
-          fileItems={fileItems}
-          toolsItems={toolsItems}
-          activeVoice={activeVoice}
-          onSelectVoice={setActiveVoice}
-        />
-
-        {omrReview && omrReview.score.id === score.id && (
-          <div className="px-4 sm:px-6 pb-3 print:hidden">
-            <button
-              type="button"
-              className="text-xs font-semibold text-amber-800 dark:text-amber-300 underline"
-              onClick={() => openModal('omr-review')}
-            >
-              Revisar lectura OMR: fuente y {omrReview.warnings.length} aviso(s)
-            </button>
-          </div>
-        )}
-
-        {/* Center Stage: Card container for Score Canvas + Modern Toolbar */}
-        <div className="flex-1 px-4 sm:px-6 pb-4 flex flex-col min-h-0 print:px-0 print:pb-0 print:block print:w-full print:max-w-full">
-          <div className="flex-1 flex flex-col bg-white dark:bg-studio-card rounded-2xl border border-slate-200 dark:border-studio-border shadow-md overflow-hidden min-h-0 transition-colors print:rounded-none print:border-none print:shadow-none print:overflow-visible print:block print:w-full print:max-w-full">
-            {/* Embedded Toolbar for Note Durations & Accidentals with full reactive selection updates */}
-            <div id="toolbar-container">
-              <Toolbar
-                activeDuration={activeDuration}
-                onSelectDuration={(dur) => {
-                  setActiveDuration(dur);
-                }}
-                isRestMode={isRestMode}
-                onToggleRestMode={() => setIsRestMode((prev) => !prev)}
-                activeAccidental={activeAccidental}
-                onSelectAccidental={(acc) => {
-                  setActiveAccidental(acc);
-                  if (selectedItemId) setSelectedAccidental(acc);
-                }}
-                isDotted={isDotted}
-                onToggleDot={() => {
-                  setIsDotted((prev) => !prev);
-                  if (selectedItemId) toggleSelectedDot();
-                }}
-                isTuplet={isTuplet}
-                onToggleTuplet={() => {
-                  setIsTuplet((prev) => !prev);
-                  if (selectedItemId) toggleSelectedTuplet();
-                }}
-                isTied={(() => {
-                  if (!selectedItemId) return false;
-                  for (const staff of score.staves) {
-                    const it = staff.measures[selectedMeasureIdx]?.items.find(
-                      (i) => i.id === selectedItemId
-                    );
-                    if (it) return !!it.isTied;
-                  }
-                  return false;
-                })()}
-                onToggleTie={() => {
-                  if (selectedItemId) toggleSelectedTie();
-                }}
-              />
-            </div>
-
-            {/* Interactive Vector Score Canvas */}
-            <div
-              id="score-canvas"
-              role="region"
-              aria-label="Partitura"
-              aria-describedby="score-selection-status"
-              className="flex-1 flex overflow-auto relative print:overflow-visible print:block print:w-full print:max-w-full"
-            >
-              {/* Estado de la selección para lectores de pantalla. Va dentro de
-                  la región para que `aria-describedby` lo resuelva. */}
-              <p id="score-selection-status" aria-live="polite" className="sr-only">
-                {selectionAnnouncement}
-              </p>
-
-              <ScoreView
-                score={score}
-                selectedItemId={selectedItemId}
-                selectedMeasureIdx={selectedMeasureIdx}
-                selectedStaffIdx={selectedStaffIdx}
-                onSelectItem={(mIdx, itemId, sIdx) => selectItem(mIdx, itemId, sIdx)}
-                onInsertNoteAt={(mIdx, pitch, sIdx) =>
-                  insertNoteAt(mIdx, pitch, undefined, sIdx, true)
-                }
-                onInsertRestAt={(mIdx, sIdx) => insertRestAt(mIdx, undefined, sIdx, true)}
-                onDeleteMeasure={deleteMeasure}
-                activeDuration={activeDuration}
-                isDotted={isDotted}
-                isTuplet={isTuplet}
-                activeAccidental={activeAccidental}
-                isRestMode={isRestMode}
-                namingConvention={namingConvention}
-                showNoteNames={showNoteNames}
-                playbackState={playbackState}
-                showTablature={showTablature}
-                practiceTargetNote={
-                  isPracticeActive && practiceTargetNote
-                    ? {
-                        measureIdx: practiceTargetNote.measureIdx,
-                        itemIdx: practiceTargetNote.itemIdx,
-                      }
-                    : null
-                }
-                practiceHitResult={practiceHitResult}
-                viewMode={viewMode}
-                activePartStaffIdx={activePartStaffIdx}
-                layoutMode={layoutMode}
-                measuresPerSystem={measuresPerSystem}
-                onToggleSystemBreak={toggleMeasureSystemBreak}
-                onTogglePageBreak={toggleMeasurePageBreak}
-                onSetMultimeasureRest={setMeasureMultimeasureRest}
-                measureRange={measureRange}
-                onSelectMeasure={selectMeasure}
-                activeOctave={pianoBaseOctave}
-                isOctaveLockEnabled={isOctaveLockEnabled}
-                onMoveItem={moveScoreItem}
-                onAddMeasureAfter={addMeasure}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Integrated Piano Roll (Collapsible) */}
-        {/* El id #piano-container vive en la raíz de VirtualPiano: no duplicarlo aquí */}
-        <div>
-          <VirtualPiano
-            onNoteClick={(pitch) => {
-              if (isPracticeActive) {
-                checkPlayedMidi(pitchToMidi(pitch));
-              } else {
-                insertNoteAt(selectedMeasureIdx, pitch, undefined, undefined, true);
-              }
-            }}
-            namingConvention={namingConvention}
-            activePlaybackMidi={activePlaybackMidi}
-            activeMidiPitch={activeMidiPitch}
-            isMidiConnected={isMidiConnected}
-            connectedDevices={connectedDevices}
-            collapsed={isPianoCollapsed}
-            onToggleCollapse={() => setIsPianoCollapsed((prev) => !prev)}
-            keyboardMode={keyboardMode}
-            onToggleKeyboardMode={toggleKeyboardMode}
-            pianoBaseOctave={pianoBaseOctave}
-            onShiftOctave={handleShiftPianoOctave}
-            onSelectOctave={(oct) => setPianoBaseOctave(oct)}
-            isOctaveLockEnabled={isOctaveLockEnabled}
-            onToggleOctaveLock={handleToggleOctaveLock}
-          />
-        </div>
-
-        {/* Bottom status bar (IDE-style footer): estructura, conteo y autoguardado */}
-        <StatusBar
-          saveState={saveState}
-          timeSignature={`${score.timeSignature.beats}/${score.timeSignature.beatType}`}
-          keyLabel={keyLabel}
-          clefLabel={`Clave de ${primaryClef === 'treble' ? 'Sol' : primaryClef === 'bass' ? 'Fa' : 'Do'}`}
-          measureCount={score.staves[0]?.measures.length || 0}
-          totalNotes={totalNotes}
-          duration={estimatedDuration}
-          onOpenStructure={() => setIsInspectorCollapsed(false)}
-        />
-      </main>
-
-      {/* 3. Right Inspector Column (Collapsible & Responsive with stacked cards) */}
-      <ScoreInspector
+    <div className="studio flex flex-col h-dvh w-full overflow-hidden bg-slate-200 dark:bg-studio-bg text-slate-900 dark:text-slate-100 font-sans print:block print:overflow-visible print:h-auto">
+      <Navbar
         score={score}
-        selectedMeasureIdx={selectedMeasureIdx}
-        selectedItemId={selectedItemId}
-        namingConvention={namingConvention}
-        clef={primaryClef}
-        onUpdateClef={updateClef}
-        timeSignature={score.timeSignature}
-        onUpdateTimeSignature={updateTimeSignature}
-        keySignature={score.keySignature}
-        onUpdateKeySignature={updateKeySignature}
-        onChangeKeySignatureAndTranspose={changeKeySignatureAndTranspose}
-        onTransposeScore={transposeScore}
-        onAddMeasure={addMeasure}
-        onDeleteMeasure={() => deleteMeasure(selectedMeasureIdx)}
-        onDeleteSelected={deleteSelected}
-        onTransposeSelected={transposeSelected}
-        onChangeDuration={changeSelectedDuration}
-        onToggleDot={toggleSelectedDot}
-        onToggleTuplet={toggleSelectedTuplet}
-        onToggleTie={toggleSelectedTie}
-        onToggleSlur={toggleSelectedSlur}
-        onSetAccidental={setSelectedAccidental}
-        onSetArticulation={setSelectedArticulation}
-        onSetDynamic={setSelectedDynamic}
-        onUpdateLyric={updateSelectedLyric}
-        onUpdateChord={updateSelectedChord}
-        onUpdateStep={updateSelectedStep}
-        onAddPitchToChord={addPitchToSelectedChord}
-        onRemovePitchFromChord={removePitchFromSelectedChord}
-        onClearScore={clearScore}
+        saveState={saveState}
+        onUpdateTitle={updateTitle}
+        isPlaying={playbackState.isPlaying}
+        isPracticeMode={isPracticeActive}
+        onWrite={() => chooseTool(true)}
+        onListen={handleTogglePlay}
+        onTogglePractice={togglePractice}
+        onExport={() => openModal('export')}
         canUndo={canUndo}
         canRedo={canRedo}
         onUndo={undo}
         onRedo={redo}
-        isGrandStaff={isGrandStaff}
-        onToggleGrandStaff={toggleGrandStaff}
-        onToggleRepeatStart={toggleMeasureRepeatStart}
-        onToggleRepeatEnd={toggleMeasureRepeatEnd}
-        onSetVolta={setMeasureVolta}
-        onSetAnacrusis={setMeasureAnacrusis}
-        onToggleSystemBreak={toggleMeasureSystemBreak}
-        onTogglePageBreak={toggleMeasurePageBreak}
-        onSetMultimeasureRest={setMeasureMultimeasureRest}
-        measuresPerSystem={measuresPerSystem}
-        onSetMeasuresPerSystem={setMeasuresPerSystem}
-        layoutMode={layoutMode}
-        onSelectLayoutMode={setLayoutMode}
-        viewMode={viewMode}
-        activePartStaffIdx={activePartStaffIdx}
-        onSelectViewMode={setViewMode}
-        onSelectPartStaffIdx={setActivePartStaffIdx}
-        selectedStaffIdx={selectedStaffIdx}
-        onSelectStaff={setSelectedStaffIdx}
-        onAddStaff={addStaff}
-        onRemoveStaff={removeStaff}
-        onUpdateStaffName={updateStaffName}
-        onUpdateStaffClef={updateStaffClef}
-        measureRange={measureRange}
-        onCopyMeasureRange={copySelectedMeasures}
-        onPasteMeasureRange={pasteMeasures}
-        onDeleteSelectedMeasures={deleteSelectedMeasures}
-        hasClipboardMeasures={!!(clipboard && clipboard.stavesMeasures.length > 0)}
-        isCollapsed={isInspectorCollapsed}
-        onToggleCollapse={() => setIsInspectorCollapsed((prev) => !prev)}
-        onSetOrnament={setSelectedOrnament}
-        onSetHairpin={setSelectedHairpin}
-        onSetNoteType={setSelectedNoteType}
-        onSetFingering={setSelectedFingering}
-        onSetPedal={setSelectedPedal}
-        onSetBarline={setMeasureBarline}
-        onSetNavigationMark={setMeasureNavigationMark}
-        onSetRehearsalMark={setMeasureRehearsalMark}
-        onToggleRepeatSign={toggleMeasureRepeatSign}
-        onToggleCaesura={toggleMeasureCaesura}
-        onToggleBreathMark={toggleMeasureBreathMark}
-        onSetTempoText={setMeasureTempoText}
-        onSetTimeSignatureChange={setMeasureTimeSignatureChange}
-        onSetKeySignatureChange={setMeasureKeySignatureChange}
-        onUpdateScoreMetadata={updateScoreMetadata}
-        onUpdateStaffShortName={updateStaffShortName}
-        onUpdateStaffTransposition={updateStaffTransposition}
-        onSetItemVoice={setSelectedItemVoice}
+        fileItems={fileItems}
+        toolsItems={toolsItems}
       />
+      {omrReview && omrReview.score.id === score.id && (
+        <div className="px-4 sm:px-6 pb-3 print:hidden">
+          <button
+            type="button"
+            className="text-xs font-semibold text-amber-800 dark:text-amber-300 underline"
+            onClick={() => openModal('omr-review')}
+          >
+            Revisar lectura OMR: fuente y {omrReview.warnings.length} aviso(s)
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-1 min-h-0 print:block">
+        <Sidebar
+          writing={writing}
+          onChangeTool={chooseTool}
+          hasNote={selectedItem?.type === 'note'}
+          onLyrics={() => setEditingLyrics(true)}
+          slurActive={!!selectedItem?.slur}
+          onSlur={toggleSelectedSlur}
+          onProperties={() => openModal('properties')}
+          onAddMeasure={() => addMeasure(selectedMeasureIdx)}
+          onMixer={() => openModal('mixer')}
+          onSettings={() => openModal('settings')}
+        />
+        <main className="relative flex flex-col flex-1 min-w-0 min-h-0 print:block">
+          <div className="score-controls no-print">
+            <button
+              type="button"
+              className="flex min-w-0 items-center gap-3 truncate hover:underline"
+              onClick={() => openModal('properties')}
+              title="Propiedades de la partitura"
+            >
+              <span className="truncate">
+                {isGrandStaff
+                  ? 'Piano'
+                  : score.staves.length > 1
+                    ? score.staves.length + ' instrumentos'
+                    : score.staves[0]?.name || 'Partitura'}
+              </span>
+              <span className="border-x border-current/20 px-3">
+                {keyLabel.split('/')[0].trim()}
+              </span>
+              <span>
+                {score.timeSignature.beats}/{score.timeSignature.beatType}
+              </span>
+            </button>
+            {isPracticeActive && (
+              <span className="text-studio-selection dark:text-studio-accent text-xs">
+                {practiceAccuracy}% · Racha {practiceStreak}
+              </span>
+            )}
+            {isPianoCollapsed && (
+              <div className="flex items-center rounded-lg border border-slate-400/30 shrink-0 overflow-hidden">
+                <button
+                  type="button"
+                  aria-label="Alejar"
+                  disabled={zoom <= 50}
+                  onClick={() => setZoom(zoom - 10)}
+                >
+                  −
+                </button>
+                <button type="button" title="Restablecer zoom" onClick={() => setZoom(100)}>
+                  {zoom} %
+                </button>
+                <button
+                  type="button"
+                  aria-label="Acercar"
+                  disabled={zoom >= 200}
+                  onClick={() => setZoom(zoom + 10)}
+                >
+                  +
+                </button>
+              </div>
+            )}
+          </div>
+          <div
+            id="score-canvas"
+            role="region"
+            aria-label="Partitura"
+            aria-describedby="score-selection-status"
+            className="flex flex-1 min-h-0 overflow-hidden relative print:block print:overflow-visible"
+          >
+            <p id="score-selection-status" aria-live="polite" className="sr-only">
+              {selectionAnnouncement}
+            </p>
+            <ScoreView
+              zoom={zoom}
+              canInsert={writing && !isPracticeActive && !playbackState.isPlaying}
+              isEditingLyrics={editingLyrics}
+              onUpdateLyric={updateSelectedLyric}
+              onCloseLyrics={() => setEditingLyrics(false)}
+              onNavigatePreviousItem={navigatePreviousItem}
+              onNavigateNextItem={navigateNextItem}
+              score={score}
+              selectedItemId={selectedItemId}
+              selectedMeasureIdx={selectedMeasureIdx}
+              selectedStaffIdx={selectedStaffIdx}
+              onSelectItem={(mIdx, itemId, sIdx) => selectItem(mIdx, itemId, sIdx)}
+              onInsertNoteAt={(mIdx, pitch, sIdx) =>
+                insertNoteAt(mIdx, pitch, undefined, sIdx, true)
+              }
+              onInsertRestAt={(mIdx, sIdx) => insertRestAt(mIdx, undefined, sIdx, true)}
+              onDeleteMeasure={deleteMeasure}
+              activeDuration={activeDuration}
+              isDotted={isDotted}
+              isTuplet={isTuplet}
+              activeAccidental={activeAccidental}
+              isRestMode={isRestMode}
+              namingConvention={namingConvention}
+              showNoteNames={showNoteNames}
+              playbackState={playbackState}
+              showTablature={showTablature}
+              practiceTargetNote={
+                isPracticeActive && practiceTargetNote
+                  ? {
+                      measureIdx: practiceTargetNote.measureIdx,
+                      itemIdx: practiceTargetNote.itemIdx,
+                    }
+                  : null
+              }
+              practiceHitResult={practiceHitResult}
+              viewMode={viewMode}
+              activePartStaffIdx={activePartStaffIdx}
+              layoutMode={layoutMode}
+              measuresPerSystem={measuresPerSystem}
+              onToggleSystemBreak={toggleMeasureSystemBreak}
+              onTogglePageBreak={toggleMeasurePageBreak}
+              onSetMultimeasureRest={setMeasureMultimeasureRest}
+              measureRange={measureRange}
+              onSelectMeasure={selectMeasure}
+              activeOctave={pianoBaseOctave}
+              isOctaveLockEnabled={isOctaveLockEnabled}
+              onMoveItem={moveScoreItem}
+              onAddMeasureAfter={addMeasure}
+            />
+          </div>
+          <Toolbar
+            activeVoice={activeVoice}
+            onSelectVoice={setActiveVoice}
+            activeDuration={!writing && selectedItem ? selectedItem.duration : activeDuration}
+            onSelectDuration={changeDuration}
+            isRestMode={isRestMode}
+            onToggleRestMode={() => setIsRestMode((prev) => !prev)}
+            activeAccidental={activeAccidental}
+            onSelectAccidental={(acc) => {
+              setActiveAccidental(acc);
+              if (selectedItemId) setSelectedAccidental(acc);
+            }}
+            isDotted={isDotted}
+            onToggleDot={() => {
+              setIsDotted((prev) => !prev);
+              if (selectedItemId) toggleSelectedDot();
+            }}
+            isTuplet={isTuplet}
+            onToggleTuplet={() => {
+              setIsTuplet((prev) => !prev);
+              if (selectedItemId) toggleSelectedTuplet();
+            }}
+            isTied={!!selectedItem?.isTied}
+            onToggleTie={() => {
+              if (selectedItemId) toggleSelectedTie();
+            }}
+          />
+        </main>
+      </div>
+      {!isPianoCollapsed && (
+        <VirtualPiano
+          onNoteClick={handleInsertPitchDirect}
+          namingConvention={namingConvention}
+          activePlaybackMidi={activePlaybackMidi}
+          activeMidiPitch={activeMidiPitch}
+          isMidiConnected={isMidiConnected}
+          connectedDevices={connectedDevices}
+          zoom={zoom}
+          onZoom={setZoom}
+          onToggleCollapse={togglePiano}
+          keyboardMode={keyboardMode}
+          pianoBaseOctave={pianoBaseOctave}
+          onShiftOctave={handleShiftPianoOctave}
+          onSelectOctave={(oct) => setPianoBaseOctave(oct)}
+        />
+      )}
+      <Transport
+        score={score}
+        playback={playbackState}
+        onTogglePlay={handleTogglePlay}
+        onStop={handleStop}
+        onSeek={goToMeasure}
+        isLooping={isLooping}
+        onToggleLoop={toggleLoop}
+        metronomeEnabled={metronomeEnabled}
+        onToggleMetronome={toggleMetronome}
+        onUpdateTempo={updateTempo}
+        volume={volume}
+        onSetVolume={setVolume}
+        onToggleMute={handleToggleMute}
+        pianoVisible={!isPianoCollapsed}
+        onTogglePiano={togglePiano}
+      />
+      {activeModal === 'properties' && (
+        <ModalBase isOpen onClose={closeModal} ariaLabel="Propiedades" maxWidth="max-w-lg">
+          <div className="-m-5">
+            <div className="px-4 py-2 flex gap-2 text-sm bg-white dark:bg-studio-surface">
+              <input
+                aria-label="Título de la obra"
+                value={score.title}
+                placeholder="Título"
+                onChange={(e) => updateTitle(e.target.value)}
+                className="w-1/2 bg-transparent px-2 py-1 border-b border-slate-500/40"
+              />
+              <input
+                aria-label="Compositor de la obra"
+                value={score.composer}
+                placeholder="Compositor"
+                onChange={(e) => updateComposer(e.target.value)}
+                className="w-1/2 bg-transparent px-2 py-1 border-b border-slate-500/40"
+              />
+            </div>
+            <ScoreInspector
+              initialTab={selectedItem ? 'note' : measureRange ? 'measure' : 'score'}
+              score={score}
+              selectedMeasureIdx={selectedMeasureIdx}
+              selectedItemId={selectedItemId}
+              namingConvention={namingConvention}
+              clef={primaryClef}
+              onUpdateClef={updateClef}
+              timeSignature={score.timeSignature}
+              onUpdateTimeSignature={updateTimeSignature}
+              keySignature={score.keySignature}
+              onUpdateKeySignature={updateKeySignature}
+              onChangeKeySignatureAndTranspose={changeKeySignatureAndTranspose}
+              onTransposeScore={transposeScore}
+              onAddMeasure={addMeasure}
+              onDeleteMeasure={() => deleteMeasure(selectedMeasureIdx)}
+              onDeleteSelected={deleteSelected}
+              onTransposeSelected={transposeSelected}
+              onChangeDuration={changeSelectedDuration}
+              onToggleDot={toggleSelectedDot}
+              onToggleTuplet={toggleSelectedTuplet}
+              onToggleTie={toggleSelectedTie}
+              onToggleSlur={toggleSelectedSlur}
+              onSetAccidental={setSelectedAccidental}
+              onSetArticulation={setSelectedArticulation}
+              onSetDynamic={setSelectedDynamic}
+              onUpdateLyric={updateSelectedLyric}
+              onUpdateChord={updateSelectedChord}
+              onUpdateStep={updateSelectedStep}
+              onAddPitchToChord={addPitchToSelectedChord}
+              onRemovePitchFromChord={removePitchFromSelectedChord}
+              onClearScore={clearScore}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onUndo={undo}
+              onRedo={redo}
+              isGrandStaff={isGrandStaff}
+              onToggleGrandStaff={toggleGrandStaff}
+              onToggleRepeatStart={toggleMeasureRepeatStart}
+              onToggleRepeatEnd={toggleMeasureRepeatEnd}
+              onSetVolta={setMeasureVolta}
+              onSetAnacrusis={setMeasureAnacrusis}
+              onToggleSystemBreak={toggleMeasureSystemBreak}
+              onTogglePageBreak={toggleMeasurePageBreak}
+              onSetMultimeasureRest={setMeasureMultimeasureRest}
+              measuresPerSystem={measuresPerSystem}
+              onSetMeasuresPerSystem={setMeasuresPerSystem}
+              layoutMode={layoutMode}
+              onSelectLayoutMode={setLayoutMode}
+              viewMode={viewMode}
+              activePartStaffIdx={activePartStaffIdx}
+              onSelectViewMode={setViewMode}
+              onSelectPartStaffIdx={setActivePartStaffIdx}
+              selectedStaffIdx={selectedStaffIdx}
+              onSelectStaff={setSelectedStaffIdx}
+              onAddStaff={addStaff}
+              onRemoveStaff={removeStaff}
+              onUpdateStaffName={updateStaffName}
+              onUpdateStaffClef={updateStaffClef}
+              measureRange={measureRange}
+              onCopyMeasureRange={copySelectedMeasures}
+              onPasteMeasureRange={pasteMeasures}
+              onDeleteSelectedMeasures={deleteSelectedMeasures}
+              hasClipboardMeasures={!!(clipboard && clipboard.stavesMeasures.length > 0)}
+              onToggleCollapse={closeModal}
+              onSetOrnament={setSelectedOrnament}
+              onSetHairpin={setSelectedHairpin}
+              onSetNoteType={setSelectedNoteType}
+              onSetFingering={setSelectedFingering}
+              onSetPedal={setSelectedPedal}
+              onSetBarline={setMeasureBarline}
+              onSetNavigationMark={setMeasureNavigationMark}
+              onSetRehearsalMark={setMeasureRehearsalMark}
+              onToggleRepeatSign={toggleMeasureRepeatSign}
+              onToggleCaesura={toggleMeasureCaesura}
+              onToggleBreathMark={toggleMeasureBreathMark}
+              onSetTempoText={setMeasureTempoText}
+              onSetTimeSignatureChange={setMeasureTimeSignatureChange}
+              onSetKeySignatureChange={setMeasureKeySignatureChange}
+              onUpdateScoreMetadata={updateScoreMetadata}
+              onUpdateStaffShortName={updateStaffShortName}
+              onUpdateStaffTransposition={updateStaffTransposition}
+              onSetItemVoice={setSelectedItemVoice}
+            />
+          </div>
+        </ModalBase>
+      )}
+      {activeModal === 'settings' && (
+        <ModalBase isOpen onClose={closeModal} ariaLabel="Ajustes" maxWidth="max-w-sm">
+          <Preferences
+            keyboardMode={keyboardMode}
+            onToggleKeyboardMode={toggleKeyboardMode}
+            isOctaveLockEnabled={isOctaveLockEnabled}
+            onToggleOctaveLock={handleToggleOctaveLock}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            namingConvention={namingConvention}
+            onToggleNamingConvention={toggleNamingConvention}
+            showNoteNames={showNoteNames}
+            onToggleShowNoteNames={() => setShowNoteNames((prev) => !prev)}
+            showTablature={showTablature}
+            onToggleTablature={() => setShowTablature((prev) => !prev)}
+            onOpenDonate={() => openModal('donate')}
+            onOpenShortcuts={() => openModal('shortcuts')}
+            onOpenTutorial={() => {
+              closeModal();
+              setIsTutorialOpen(true);
+            }}
+            onClose={closeModal}
+          />
+        </ModalBase>
+      )}
 
       {/* Dialog Modals. Solo se monta el que está abierto, para que su código
           llegue en su propio chunk y no en el arranque. */}
@@ -1083,6 +1131,7 @@ export default function App() {
         {activeModal === 'mixer' && (
           <MixerModal
             isOpen
+            score={score}
             onClose={closeModal}
             instrument={instrument}
             onSetInstrument={setInstrument}
@@ -1144,7 +1193,7 @@ export default function App() {
               resetPractice();
               startPractice();
             }}
-            onClose={stopPractice}
+            onClose={endPractice}
           />
         )}
       </Suspense>

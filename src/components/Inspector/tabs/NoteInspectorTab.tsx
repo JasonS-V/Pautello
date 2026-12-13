@@ -53,15 +53,15 @@ export interface NoteInspectorTabProps {
 }
 
 const FOCUS =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-50 dark:focus-visible:ring-pastel-amber dark:focus-visible:ring-offset-studio-card';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-50 dark:focus-visible:ring-pastel-amber dark:focus-visible:ring-offset-studio-card';
 
-const BTN_BASE = `px-2 py-1.5 text-[11px] font-medium rounded-md border transition-all duration-150 active:scale-95 hover:border-amber-500/40 disabled:opacity-40 disabled:pointer-events-none disabled:active:scale-100 ${FOCUS}`;
+const BTN_BASE = `px-2 py-1.5 text-[11px] font-medium rounded-md border transition-all duration-150 active:scale-95 hover:border-teal-500/40 disabled:opacity-40 disabled:pointer-events-none disabled:active:scale-100 ${FOCUS}`;
 const BTN_IDLE =
   'bg-white dark:bg-studio-elevated border-slate-200/80 dark:border-studio-border text-slate-700 dark:text-slate-300';
 const BTN_ACTIVE =
-  'bg-amber-50 dark:bg-amber-500/10 border-amber-500/60 text-amber-700 dark:text-pastel-amber';
+  'bg-teal-50 dark:bg-teal-500/10 border-teal-500/60 text-teal-700 dark:text-pastel-amber';
 
-const INPUT_CLS = `w-full px-2.5 py-1.5 text-xs rounded-md border bg-white dark:bg-studio-elevated border-slate-200/80 dark:border-studio-border text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors duration-150 hover:border-amber-500/40 ${FOCUS}`;
+const INPUT_CLS = `w-full px-2.5 py-1.5 text-xs rounded-md border bg-white dark:bg-studio-elevated border-slate-200/80 dark:border-studio-border text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors duration-150 hover:border-teal-500/40 ${FOCUS}`;
 
 const STEPS: Step[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 const LATIN: Record<Step, string> = {
@@ -206,7 +206,7 @@ export const NoteInspectorTab: React.FC<NoteInspectorTabProps> = ({
   if (!selectedItem) {
     return (
       <div className="flex flex-col items-center justify-center text-center gap-4 px-6 py-14 rounded-lg border border-dashed border-slate-200/80 dark:border-studio-border bg-slate-50 dark:bg-studio-card">
-        <div className="flex items-center justify-center w-12 h-12 rounded-full border border-slate-200/80 dark:border-studio-border text-amber-600 dark:text-pastel-amber">
+        <div className="flex items-center justify-center w-12 h-12 rounded-full border border-slate-200/80 dark:border-studio-border text-teal-600 dark:text-pastel-amber">
           <Music size={22} aria-hidden="true" />
         </div>
         <div className="space-y-1">
@@ -260,7 +260,7 @@ export const NoteInspectorTab: React.FC<NoteInspectorTabProps> = ({
       {/* Header */}
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-amber-600 dark:text-pastel-amber">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-teal-600 dark:text-pastel-amber">
             {isNote ? (isChord ? 'Acorde' : 'Nota') : 'Silencio'} / Compas {selectedMeasureIdx + 1}
           </p>
           <p className="mt-0.5 text-lg font-semibold tabular-nums truncate">

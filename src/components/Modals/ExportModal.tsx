@@ -14,7 +14,7 @@ import { Score } from '../../types/music';
 import { exportScoreToMusicXml, importMusicXmlToScore } from '../../utils/musicxml';
 import { exportScoreToMidi } from '../../audio/midiExport';
 import { renderScoreToWav } from '../../audio/wavExport';
-import { InstrumentType } from '../../audio/synth';
+import { audioEngine, InstrumentType } from '../../audio/synth';
 import { ModalBase } from '../ui/ModalBase';
 import { ModalHeader } from '../ui/ModalChrome';
 import { useToast } from '../ui/toastContext';
@@ -97,7 +97,7 @@ const ExportOption: React.FC<ExportOptionProps> = ({
         {icon}
       </span>
       <div className="min-w-0">
-        <div className="font-semibold text-sm text-slate-900 dark:text-slate-100 group-hover:text-amber-700 dark:group-hover:text-studio-accent transition-colors">
+        <div className="font-semibold text-sm text-slate-900 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-studio-accent transition-colors">
           {title}
         </div>
         <div className="text-xs text-slate-500 dark:text-slate-400">{description}</div>
@@ -218,7 +218,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleExportWav = async () => {
     try {
       setIsExportingWav(true);
-      const blob = await renderScoreToWav(score, instrument);
+      const blob = await renderScoreToWav(
+        score,
+        instrument,
+        audioEngine.volume,
+        undefined,
+        audioEngine.getStaffChannels()
+      );
       const res = await saveFile(`${baseFileName}.wav`, blob, 'audio/wav');
       if (res.ok) {
         toast.success('Audio WAV exportado', 'Audio estéreo de alta definición generado.');
@@ -407,7 +413,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <ExportOption
             icon={<AudioWaveform className={`w-5 h-5 ${isExportingWav ? 'animate-pulse' : ''}`} />}
             title={isExportingWav ? 'Renderizando audio a 44.1 kHz...' : 'Audio WAV Estéreo (.wav)'}
-            description="Sonido PCM sintetizado de alta calidad para reproducir en cualquier equipo"
+            description="Grabaciones de instrumentos con el volumen y el panorama de cada pista"
             tag={isExportingWav ? '...' : '.wav'}
             tagDetail="44.1 kHz PCM"
             onClick={handleExportWav}
@@ -438,7 +444,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             }
           }}
           aria-label="Abrir asistente para importar partituras"
-          className="w-full py-2.5 px-4 rounded-xl border border-dashed border-slate-300 dark:border-studio-line hover:border-studio-accent dark:hover:border-studio-accent text-slate-600 dark:text-slate-300 hover:text-amber-700 dark:hover:text-studio-accent hover:bg-amber-50/40 dark:hover:bg-amber-950/20 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          className="w-full py-2.5 px-4 rounded-xl border border-dashed border-slate-300 dark:border-studio-line hover:border-studio-accent dark:hover:border-studio-accent text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-studio-accent hover:bg-teal-50/40 dark:hover:bg-teal-950/20 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
           <Upload className="w-4 h-4" />
           <span>Abrir e Importar Partitura (.pdf, .png, .musicxml, .mid, .json)</span>

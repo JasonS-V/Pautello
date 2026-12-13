@@ -50,7 +50,7 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
       {icon && (
         <span
           aria-hidden="true"
-          className="w-8 h-8 rounded-xl bg-studio-accent/10 dark:bg-studio-accent/15 text-amber-700 dark:text-studio-accent flex items-center justify-center shrink-0"
+          className="w-8 h-8 rounded-xl bg-studio-accent/10 dark:bg-studio-accent/15 text-teal-700 dark:text-studio-accent flex items-center justify-center shrink-0"
         >
           {icon}
         </span>
